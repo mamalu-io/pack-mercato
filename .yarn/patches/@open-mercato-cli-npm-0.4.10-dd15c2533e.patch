@@ -1,0 +1,15 @@
+diff --git a/dist/lib/db/commands.js b/dist/lib/db/commands.js
+index c2b71a75cb53f92356e4475dc538b9193becdf22..04642c9c03ac1b76349558b0c6c9fabb15c74363 100644
+--- a/dist/lib/db/commands.js
++++ b/dist/lib/db/commands.js
+@@ -129,7 +129,9 @@ async function dbGenerate(resolver, options = {}) {
+   const ordered = sortModules(modules);
+   const results = [];
+   for (const entry of ordered) {
+-    MetadataStorage.clear();
++    // MetadataStorage.clear() removed: it wipes metadata populated by CLI
++    // bootstrap (e.g. core 'entities' module) whose ESM cache prevents
++    // decorators from re-firing on subsequent import, leaving empty metadata.
+     const modId = entry.id;
+     const sanitizedModId = sanitizeModuleId(modId);
+     const entities = await loadModuleEntities(entry, resolver);
