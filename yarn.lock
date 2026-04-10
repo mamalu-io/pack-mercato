@@ -2285,7 +2285,7 @@ __metadata:
 
 "@open-mercato/cli@patch:@open-mercato/cli@npm%3A0.4.10#~/.yarn/patches/@open-mercato-cli-npm-0.4.10-dd15c2533e.patch":
   version: 0.4.10
-  resolution: "@open-mercato/cli@patch:@open-mercato/cli@npm%3A0.4.10#~/.yarn/patches/@open-mercato-cli-npm-0.4.10-dd15c2533e.patch::version=0.4.10&hash=455ea6"
+  resolution: "@open-mercato/cli@patch:@open-mercato/cli@npm%3A0.4.10#~/.yarn/patches/@open-mercato-cli-npm-0.4.10-dd15c2533e.patch::version=0.4.10&hash=6533c1"
   dependencies:
     "@mikro-orm/core": "npm:^6.6.2"
     "@mikro-orm/migrations": "npm:^6.6.2"
@@ -2299,7 +2299,7 @@ __metadata:
     "@open-mercato/shared": 0.4.10
   bin:
     mercato: bin/mercato
-  checksum: 10c0/d6a83c8a899aebb9897c57da4366269aa3fb177cdcef0b4588fe29cfc3b4b9228a00d602c977921b92746615038de6ebc8cc4903e10557216ee0a027500cf4c6
+  checksum: 10c0/1c3f0f9801cf5f6721ed23b6a75402fee90578a737edb23fbcdf4ae4bdec3711e41da63ff48af0ae29a2b4b2116dd598c219c1a309d8262e64d18cd19809e35b
   languageName: node
   linkType: hard
 
