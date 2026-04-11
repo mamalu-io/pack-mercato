@@ -102,186 +102,105 @@ function VariantRow({
   quantity: number
   onQuantityChange: (variantId: string, quantity: number, variant: ProductVariant) => void
 }) {
-  const missingFields = validateVariant(variant)
-  const isInvalid = missingFields.length > 0
-  const hasOptionValues = variant.option_values && Object.keys(variant.option_values).length > 0
-  const hasDimensions =
-    variant.dimensions &&
-    (variant.dimensions.width != null || variant.dimensions.height != null || variant.dimensions.depth != null)
+  const [inputValue, setInputValue] = React.useState(String(quantity))
 
-  const itemsQuantityRaw = variant.metadata?.['clo-items-quantity']
-  const itemsQuantity = itemsQuantityRaw != null ? Number(itemsQuantityRaw) : null
-  const totalItems = quantity > 0 && itemsQuantity != null && !isNaN(itemsQuantity)
-    ? quantity * itemsQuantity
-    : null
+  React.useEffect(() => {
+    setInputValue(String(quantity))
+  }, [quantity])
 
-  const { data: priceData } = useQuery({
-    queryKey: ['clo', 'variant-price', variant.id],
-    queryFn: () =>
-      apiCall<{ items: { unit_price_net: number | null; unit_price_gross: number | null }[] }>(
-        `/api/catalog/prices?variantId=${encodeURIComponent(variant.id)}&page=1&pageSize=1`,
-      ).then((res) => {
-        const first = res.result?.items?.[0]
-        const raw = first?.unit_price_net ?? first?.unit_price_gross ?? null
-        return raw != null ? Number(raw) : null
-      }),
-    staleTime: 60_000,
-  })
-  const unitPrice = priceData ?? null
+  const isInvalid = validateVariant(variant).length > 0
+  const isSelected = quantity > 0
 
-  const expectedMarginRaw = variant.metadata?.['clo-expected-margin']
-  const expectedMargin = expectedMarginRaw != null ? Number(expectedMarginRaw) : null
-  const profitPerUnit =
-    itemsQuantity != null && unitPrice != null && expectedMargin != null
-      ? (itemsQuantity * unitPrice) * 0.01 * expectedMargin
-      : null
+  const payloadType = variant.metadata?.['clo-inbound-payload-type']
+  const itemsPerBox = variant.metadata?.['clo-items-quantity']
+  const supplierName = getSupplierName(variant)
+  const marginRaw = variant.metadata?.['clo-expected-margin']
 
   return (
-    <div className={`flex border rounded-md ${isInvalid ? 'border-red-200 bg-red-50/60' : 'border-gray-100 bg-white'}`}>
+    <div
+      className={`flex border rounded-md transition-colors ${
+        isInvalid
+          ? 'border-red-200 bg-red-50/60'
+          : isSelected
+          ? 'border-blue-400 bg-blue-50/20'
+          : 'border-gray-200 bg-white'
+      }`}
+    >
       {/* Left column — variant info */}
-      <div className="w-1/2 p-3 border-r border-gray-100 min-w-0">
-        <div className="flex items-center gap-2 flex-wrap mb-1.5">
+      <div className="flex-1 p-3 border-r border-gray-100 min-w-0">
+        <div className="flex items-center gap-2 flex-wrap mb-1">
           <span className="font-medium text-sm">{variant.name ?? '—'}</span>
-          {variant.is_default && (
-            <span className="text-xs bg-blue-100 text-blue-700 rounded px-1.5 py-0.5 leading-none">Default</span>
-          )}
           {!variant.is_active && (
             <span className="text-xs bg-gray-100 text-gray-500 rounded px-1.5 py-0.5 leading-none">Inactive</span>
           )}
         </div>
 
-        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs text-gray-600">
-          {variant.sku && (
-            <>
-              <dt className="font-medium text-gray-400">SKU</dt>
-              <dd>{variant.sku}</dd>
-            </>
-          )}
-          {variant.barcode && (
-            <>
-              <dt className="font-medium text-gray-400">Barcode</dt>
-              <dd>{variant.barcode}</dd>
-            </>
-          )}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-gray-500 mb-2">
+          {variant.sku && <span>SKU: {variant.sku}</span>}
           {variant.weight_value != null && (
-            <>
-              <dt className="font-medium text-gray-400">Weight</dt>
-              <dd>{variant.weight_value} {variant.weight_unit}</dd>
-            </>
+            <span>Waga jednostkowa: {variant.weight_value} {variant.weight_unit}</span>
           )}
-          {hasDimensions && (
-            <>
-              <dt className="font-medium text-gray-400">Dimensions</dt>
-              <dd>
-                {variant.dimensions!.width} × {variant.dimensions!.height} × {variant.dimensions!.depth}{' '}
-                {variant.dimensions!.unit}
-              </dd>
-            </>
-          )}
-        </dl>
+        </div>
 
-        {hasOptionValues && (
-          <div className="mt-1.5">
-            <p className="text-xs font-medium text-gray-400 uppercase tracking-wide mb-1">Option values</p>
-            <div className="flex flex-wrap gap-1">
-              {Object.entries(variant.option_values!).map(([key, val]) => (
-                <span key={key} className="text-xs bg-gray-100 border border-gray-200 rounded px-2 py-0.5">
-                  <span className="text-gray-400">{key}:</span> {String(val)}
-                </span>
-              ))}
-            </div>
-          </div>
+        <div className="flex flex-wrap gap-1 mb-2">
+          {payloadType != null && payloadType !== '' && (
+            <span className="text-xs bg-gray-100 border border-gray-200 rounded px-2 py-0.5">
+              <span className="text-gray-400">Typ boxu:</span> {String(payloadType)}
+            </span>
+          )}
+          {itemsPerBox != null && itemsPerBox !== '' && (
+            <span className="text-xs bg-gray-100 border border-gray-200 rounded px-2 py-0.5">
+              <span className="text-gray-400">Szt w box:</span> {String(itemsPerBox)} szt.
+            </span>
+          )}
+          {supplierName && (
+            <span className="text-xs bg-gray-100 border border-gray-200 rounded px-2 py-0.5">
+              <span className="text-gray-400">Dostawca:</span> {supplierName}
+            </span>
+          )}
+        </div>
+
+          {marginRaw != null && marginRaw !== '' && (
+            <span className="text-xs bg-gray-100 border border-gray-200 rounded px-2 py-0.5">
+              <span className="text-gray-400">Marża:</span> {String(marginRaw)}%
+            </span>
+          )}
+
+        {isInvalid && (
+          <p className="text-xs text-red-500 mt-1">Brakujące pola metadanych — edytuj wariant.</p>
         )}
-
-        {/* Required metadata fields */}
-        <div className="mt-2">
-          <p className="text-xs font-medium text-gray-400 uppercase tracking-wide mb-1">Metadata</p>
-          <div className="flex flex-wrap gap-1">
-            {REQUIRED_METADATA_KEYS.map((key) => {
-              const val = variant.metadata?.[key]
-              const isMissing = val == null || val === ''
-              return (
-                <span
-                  key={key}
-                  className={`text-xs rounded px-2 py-0.5 border ${
-                    isMissing
-                      ? 'bg-red-100 border-red-200 text-red-600'
-                      : 'bg-amber-50 border-amber-200 text-gray-700'
-                  }`}
-                >
-                  <span className="text-gray-400">{key}:</span>{' '}
-                  {isMissing ? <span className="italic">missing</span> : String(val)}
-                </span>
-              )
-            })}
-          </div>
-        </div>
-
-        {/* CLO inbound payload type dimensions */}
-        {(() => {
-          const payloadType = variant.metadata?.['clo-inbound-payload-type']
-          if (typeof payloadType !== 'string') return null
-          const dims = CLO_INBOUND_PAYLOAD_DIMENSIONS[payloadType]
-          return (
-            <div className="mt-2">
-              <p className="text-xs font-medium text-gray-400 uppercase tracking-wide mb-1">CLO inbound payload type</p>
-              {dims ? (
-                <p className="text-xs text-gray-600">
-                  {dims.width} mm × {dims.height} mm × {dims.depth} mm
-                  <span className="text-gray-400 ml-1">(W × H × D)</span>
-                </p>
-              ) : (
-                <p className="text-xs text-gray-400 italic">Unknown type: {payloadType}</p>
-              )}
-            </div>
-          )
-        })()}
-
-        {/* Unit price & profit */}
-        <div className="mt-2">
-          <p className="text-xs font-medium text-gray-400 uppercase tracking-wide mb-1">Unit price</p>
-          {unitPrice != null
-            ? <p className="text-xs text-gray-700 font-semibold">{unitPrice.toFixed(2)}</p>
-            : <p className="text-xs text-gray-400 italic">No price set</p>
-          }
-          {profitPerUnit != null && (
-            <div className="mt-1.5">
-              <p className="text-xs font-medium text-gray-400 uppercase tracking-wide mb-1">Profit/unit</p>
-              <p className="text-xs font-semibold text-emerald-700">{profitPerUnit.toFixed(2)} <span style={{ color: '#a4a4a4' }}>= ({itemsQuantity} × {unitPrice?.toFixed(2)}) × 1% × {expectedMargin} </span></p>
-            </div>
-          )}
-        </div>
       </div>
 
-      {/* Right column — quantity configuration */}
-      <div className="w-1/2 p-3 flex flex-col gap-2">
+      {/* Right column — quantity */}
+      <div className="w-44 p-3 flex flex-col justify-center gap-2 shrink-0">
         <Label htmlFor={`qty-${variant.id}`} className="text-xs text-gray-500">
-          Quantity
+          Zamów ten produkt:
         </Label>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2">
           <Input
             id={`qty-${variant.id}`}
             type="number"
             min={0}
             max={100}
-            value={quantity}
+            value={inputValue}
             disabled={isInvalid}
             onChange={(e) => {
+              setInputValue(e.target.value)
               const raw = parseInt(e.target.value, 10)
+              if (!isNaN(raw)) {
+                onQuantityChange(variant.id, Math.min(100, Math.max(0, raw)), variant)
+              }
+            }}
+            onBlur={() => {
+              const raw = parseInt(inputValue, 10)
               const clamped = isNaN(raw) ? 0 : Math.min(100, Math.max(0, raw))
               onQuantityChange(variant.id, clamped, variant)
             }}
-            className="h-8 text-sm w-24"
+            onFocus={(e) => e.target.select()}
+            className="h-8 text-sm w-20"
           />
-          {totalItems !== null && (
-            <span className="text-xs text-gray-500">
-              {quantity} × {itemsQuantity} = <span className="font-semibold text-gray-700">{totalItems} items</span>
-            </span>
-          )}
+          <span className="text-xs text-gray-500">jednostek</span>
         </div>
-        {isInvalid && (
-          <p className="text-xs text-red-500">Fix missing metadata to enable quantity.</p>
-        )}
       </div>
     </div>
   )
@@ -313,6 +232,13 @@ function ProductSection({
     ? allVariants.filter((v) => getSupplierName(v) === supplierFilter)
     : allVariants
 
+  const totalOrdered = variants.reduce((sum, v) => {
+    const qty = state[v.id]?.quantity ?? 0
+    const itemsPerBox = Number(v.metadata?.['clo-items-quantity'] ?? 0)
+    return sum + qty * itemsPerBox
+  }, 0)
+  const activeVariantCount = variants.filter((v) => (state[v.id]?.quantity ?? 0) > 0).length
+
   if (!isLoading && variants.length === 0) return null
 
   return (
@@ -320,7 +246,8 @@ function ProductSection({
       <button
         type="button"
         onClick={() => setIsExpanded((v) => !v)}
-        className="w-full flex items-center gap-3 px-4 py-3 bg-gray-50 border-b border-gray-200 text-left hover:bg-gray-100 transition-colors"
+        className="w-full flex items-center gap-3 px-4 py-3 border-b border-gray-200 text-left transition-colors"
+        style={{ backgroundColor: totalOrdered > 0 ? '#e5f9ff' : undefined }}
       >
         <ProductImageCell
           mediaId={product.default_media_id}
@@ -330,14 +257,18 @@ function ProductSection({
         />
         <span className="font-semibold text-sm">{product.title}</span>
         {product.sku && <span className="text-xs text-gray-400">({product.sku})</span>}
-        <span className="text-xs text-gray-400 ml-auto capitalize">{product.product_type}</span>
         {!product.is_active && (
           <span className="text-xs bg-gray-100 text-gray-500 rounded px-1.5 py-0.5">Inactive</span>
         )}
+        {totalOrdered > 0 && (
+          <span className="ml-auto text-xs font-medium text-blue-600">
+            Zam: {totalOrdered} jednostek w {activeVariantCount} {activeVariantCount === 1 ? 'wariancie' : 'wariantach'}
+          </span>
+        )}
         {isExpanded ? (
-          <ChevronUp className="size-4 text-gray-400 shrink-0" />
+          <ChevronUp className={`size-4 shrink-0 ${totalOrdered > 0 ? 'text-gray-400' : 'text-gray-400 ml-auto'}`} />
         ) : (
-          <ChevronDown className="size-4 text-gray-400 shrink-0" />
+          <ChevronDown className={`size-4 shrink-0 ${totalOrdered > 0 ? 'text-gray-400' : 'text-gray-400 ml-auto'}`} />
         )}
       </button>
       {isExpanded && (

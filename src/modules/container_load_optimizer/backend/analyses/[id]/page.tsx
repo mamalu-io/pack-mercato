@@ -138,48 +138,6 @@ export default function AnalysisDetailPage({ params }: { params: { id: string } 
             {data.result?.detailedPlan?.containers && data.result.detailedPlan.containers.length > 0 && (
               <ContainerVisualizer containers={data.result.detailedPlan.containers} />
             )}
-
-            {/* Meta info */}
-            <div className="grid grid-cols-2 gap-4 p-4 bg-gray-50 border border-gray-200 rounded-lg text-sm">
-              <div>
-                <span className="text-gray-400 text-xs font-medium uppercase tracking-wide">ID</span>
-                <p className="font-mono text-xs mt-0.5 text-gray-700">{data.id}</p>
-              </div>
-              {data.externalJobId && (
-                <div>
-                  <span className="text-gray-400 text-xs font-medium uppercase tracking-wide">External job ID</span>
-                  <p className="font-mono text-xs mt-0.5 text-gray-700">{data.externalJobId}</p>
-                </div>
-              )}
-              {data.createdAt && (
-                <div>
-                  <span className="text-gray-400 text-xs font-medium uppercase tracking-wide">Created</span>
-                  <p className="text-gray-700 mt-0.5">{new Date(data.createdAt).toLocaleString()}</p>
-                </div>
-              )}
-              {data.updatedAt && (
-                <div>
-                  <span className="text-gray-400 text-xs font-medium uppercase tracking-wide">Updated</span>
-                  <p className="text-gray-700 mt-0.5">{new Date(data.updatedAt).toLocaleString()}</p>
-                </div>
-              )}
-              {data.errorMessage && (
-                <div className="col-span-2">
-                  <span className="text-red-400 text-xs font-medium uppercase tracking-wide">Error</span>
-                  <p className="text-red-600 mt-0.5">{data.errorMessage}</p>
-                </div>
-              )}
-            </div>
-
-            {/* Result JSON */}
-            <div>
-              <h2 className="text-sm font-semibold text-gray-700 mb-2">Result</h2>
-              <textarea
-                readOnly
-                className="w-full h-96 font-mono text-xs p-3 border border-gray-200 rounded-lg bg-gray-50 resize-y focus:outline-none focus:ring-1 focus:ring-ring"
-                value={data.result != null ? JSON.stringify(data.result, null, 2) : '(no result yet)'}
-              />
-            </div>
           </div>
         )}
       </PageBody>

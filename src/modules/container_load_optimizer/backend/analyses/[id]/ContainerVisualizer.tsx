@@ -45,10 +45,10 @@ function getTypeColor(type: string, typeIndex: Map<string, number>): string {
 
 function buildScene(container: Container, typeIndex: Map<string, number>): THREE.Scene {
   const scene = new THREE.Scene()
-  scene.background = new THREE.Color('#12121e')
+  scene.background = new THREE.Color('#ffffff')
 
   // Ambient + directional light
-  scene.add(new THREE.AmbientLight(0xffffff, 0.6))
+  scene.add(new THREE.AmbientLight(0xffffff, 0.7))
   const dir = new THREE.DirectionalLight(0xffffff, 0.8)
   dir.position.set(container.width, container.height * 2, container.depth)
   scene.add(dir)
@@ -58,7 +58,7 @@ function buildScene(container: Container, typeIndex: Map<string, number>): THREE
   const cEdges = new THREE.EdgesGeometry(cGeo)
   const cLine = new THREE.LineSegments(
     cEdges,
-    new THREE.LineBasicMaterial({ color: 0x3a7fd5, transparent: true, opacity: 0.4 }),
+    new THREE.LineBasicMaterial({ color: 0x3a7fd5, transparent: true, opacity: 0.6 }),
   )
   // Center the container at origin
   cLine.position.set(container.width / 2, container.height / 2, container.depth / 2)
@@ -191,27 +191,27 @@ export function ContainerVisualizer({ containers }: Props) {
   const types = Array.from(new Set(container.placedPackages.map((p) => p.type)))
 
   return (
-    <div className="rounded-xl overflow-hidden border border-gray-800" style={{ background: '#12121e' }}>
+    <div className="rounded-xl overflow-hidden border border-gray-200 bg-white">
       {/* Tab bar */}
       {containers.length > 1 && (
         <div
-          className="flex items-stretch overflow-x-auto"
-          style={{ height: 42, background: '#0b0b16', borderBottom: '1px solid rgba(255,255,255,0.08)' }}
+          className="flex items-stretch overflow-x-auto border-b border-gray-200"
+          style={{ height: 42, background: '#f8fafc' }}
         >
           {containers.map((c, i) => (
             <button
               key={i}
               onClick={() => setActiveIdx(i)}
-              className="flex items-center px-5 text-xs whitespace-nowrap cursor-pointer border-r transition-colors"
+              className="flex items-center px-5 text-xs whitespace-nowrap cursor-pointer transition-colors"
               style={{
-                borderRight: '1px solid rgba(255,255,255,0.05)',
+                borderRight: '1px solid #e2e8f0',
                 borderBottom: activeIdx === i ? '2px solid #3a7fd5' : '2px solid transparent',
-                color: activeIdx === i ? '#7ecfff' : '#8899aa',
-                background: activeIdx === i ? 'rgba(58,127,213,0.08)' : 'transparent',
+                color: activeIdx === i ? '#1d4ed8' : '#64748b',
+                background: activeIdx === i ? '#eff6ff' : 'transparent',
                 fontFamily: 'monospace',
               }}
             >
-              <span style={{ color: activeIdx === i ? '#3a7fd5' : '#556', marginRight: 7, fontSize: 10 }}>{i + 1}</span>
+              <span style={{ color: activeIdx === i ? '#3a7fd5' : '#94a3b8', marginRight: 7, fontSize: 10 }}>{i + 1}</span>
               {c.containerId}
             </button>
           ))}
@@ -226,15 +226,16 @@ export function ContainerVisualizer({ containers }: Props) {
         <div
           className="absolute top-3 left-3 text-xs leading-relaxed pointer-events-none"
           style={{
-            background: 'rgba(0,0,0,0.65)',
+            background: 'rgba(255,255,255,0.92)',
             padding: '11px 14px',
             borderRadius: 8,
-            border: '1px solid rgba(255,255,255,0.1)',
-            color: '#eee',
+            border: '1px solid #e2e8f0',
+            color: '#374151',
             fontFamily: 'monospace',
+            boxShadow: '0 1px 4px rgba(0,0,0,0.08)',
           }}
         >
-          <strong style={{ color: '#7ecfff', fontSize: 13 }}>{container.containerId}</strong>
+          <strong style={{ color: '#1d4ed8', fontSize: 13 }}>{container.containerId}</strong>
           <br />
           {container.width} × {container.height} × {container.depth} cm
           <br />
@@ -251,16 +252,17 @@ export function ContainerVisualizer({ containers }: Props) {
         <div
           className="absolute top-3 right-3 text-xs"
           style={{
-            background: 'rgba(0,0,0,0.65)',
+            background: 'rgba(255,255,255,0.92)',
             padding: '11px 14px',
             borderRadius: 8,
-            border: '1px solid rgba(255,255,255,0.1)',
-            color: '#eee',
+            border: '1px solid #e2e8f0',
+            color: '#374151',
             fontFamily: 'monospace',
             minWidth: 160,
+            boxShadow: '0 1px 4px rgba(0,0,0,0.08)',
           }}
         >
-          <strong style={{ color: '#7ecfff', fontSize: 13, display: 'block', marginBottom: 7 }}>
+          <strong style={{ color: '#1d4ed8', fontSize: 13, display: 'block', marginBottom: 7 }}>
             Package Types
           </strong>
           {types.map((t) => (
@@ -271,7 +273,7 @@ export function ContainerVisualizer({ containers }: Props) {
                   height: 13,
                   borderRadius: 3,
                   background: getTypeColor(t, typeIndex),
-                  border: '1px solid rgba(255,255,255,0.22)',
+                  border: '1px solid rgba(0,0,0,0.12)',
                   flexShrink: 0,
                 }}
               />
@@ -287,15 +289,16 @@ export function ContainerVisualizer({ containers }: Props) {
             style={{
               left: tooltip.x + 12,
               top: tooltip.y + 12,
-              background: 'rgba(0,0,0,0.82)',
-              color: '#fff',
+              background: 'rgba(255,255,255,0.95)',
+              color: '#1e293b',
               padding: '7px 10px',
               borderRadius: 6,
-              border: '1px solid rgba(255,255,255,0.15)',
+              border: '1px solid #e2e8f0',
               fontFamily: 'monospace',
+              boxShadow: '0 2px 8px rgba(0,0,0,0.12)',
             }}
           >
-            <strong style={{ color: '#7ecfff' }}>{tooltip.pkg.type}</strong>
+            <strong style={{ color: '#1d4ed8' }}>{tooltip.pkg.type}</strong>
             <br />
             {tooltip.pkg.width} × {tooltip.pkg.height} × {tooltip.pkg.depth} cm
             <br />
