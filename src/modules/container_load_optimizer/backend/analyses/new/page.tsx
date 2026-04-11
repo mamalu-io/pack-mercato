@@ -49,16 +49,24 @@ type VariantConfig = {
 type AnalysisState = Record<string, VariantConfig>
 
 function getSupplierName(v: ProductVariant): string | null {
-  const val = v.metadata?.['supplier-name']
+  const val = v.metadata?.['clo-supplier-name']
   return typeof val === 'string' ? val : null
 }
 
+const CLO_INBOUND_PAYLOAD_DIMENSIONS: Record<string, { width: number; height: number; depth: number }> = {
+  EURO_PALLET:     { width: 800,  height: 144, depth: 1200 },
+  HALF_PALLET:     { width: 600,  height: 144, depth: 800  },
+  WOODEN_CRATE_SM: { width: 600,  height: 400, depth: 800  },
+  WOODEN_CRATE_LG: { width: 1200, height: 800, depth: 1000 },
+  INDUSTRIAL_DRUM: { width: 610,  height: 880, depth: 610  },
+}
+
 const REQUIRED_METADATA_KEYS = [
-  'supplier-name',
-  'items-quantity',
-  'expected-margin',
-  'inbound-box-weight',
-  'inbound-payload-type',
+  'clo-supplier-name',
+  'clo-items-quantity',
+  'clo-expected-margin',
+  'clo-inbound-box-weight',
+  'clo-inbound-payload-type',
 ] as const
 
 function validateVariant(variant: ProductVariant): string[] {
@@ -86,7 +94,7 @@ function VariantRow({
     variant.dimensions &&
     (variant.dimensions.width != null || variant.dimensions.height != null || variant.dimensions.depth != null)
 
-  const itemsQuantityRaw = variant.metadata?.['items-quantity']
+  const itemsQuantityRaw = variant.metadata?.['clo-items-quantity']
   const itemsQuantity = itemsQuantityRaw != null ? Number(itemsQuantityRaw) : null
   const totalItems = quantity > 0 && itemsQuantity != null && !isNaN(itemsQuantity)
     ? quantity * itemsQuantity
@@ -172,6 +180,26 @@ function VariantRow({
             })}
           </div>
         </div>
+
+        {/* CLO inbound payload type dimensions */}
+        {(() => {
+          const payloadType = variant.metadata?.['clo-inbound-payload-type']
+          if (typeof payloadType !== 'string') return null
+          const dims = CLO_INBOUND_PAYLOAD_DIMENSIONS[payloadType]
+          return (
+            <div className="mt-2">
+              <p className="text-xs font-medium text-gray-400 uppercase tracking-wide mb-1">CLO inbound payload type</p>
+              {dims ? (
+                <p className="text-xs text-gray-600">
+                  {dims.width} mm × {dims.height} mm × {dims.depth} mm
+                  <span className="text-gray-400 ml-1">(W × H × D)</span>
+                </p>
+              ) : (
+                <p className="text-xs text-gray-400 italic">Unknown type: {payloadType}</p>
+              )}
+            </div>
+          )
+        })()}
       </div>
 
       {/* Right column — quantity configuration */}
@@ -293,7 +321,7 @@ export default function NewContainerLoadAnalysisPage() {
     queryFn: () => apiCall<{ items: Product[]; total: number }>('/api/catalog/products?pageSize=100'),
   })
 
-  // Fetch all variants to extract unique supplier-name values
+  // Fetch all variants to extract unique clo-supplier-name values
   const { data: allVariantsData } = useQuery({
     queryKey: ['clo', 'all-variants-meta'],
     queryFn: () =>
