@@ -162,43 +162,43 @@ function VariantRow({
         <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-gray-500 mb-2">
           {variant.sku && <span>SKU: {variant.sku}</span>}
           {variant.weight_value != null && (
-            <span>Waga jednostkowa: {variant.weight_value} {variant.weight_unit}</span>
+            <span>Unit weight: {variant.weight_value} {variant.weight_unit}</span>
           )}
         </div>
 
         <div className="flex flex-wrap gap-1 mb-2">
           {payloadType != null && payloadType !== '' && (
             <span className="text-xs bg-gray-100 border border-gray-200 rounded px-2 py-0.5">
-              <span className="text-gray-400">Typ boxu:</span> {String(payloadType)}
+              <span className="text-gray-400">Box type:</span> {String(payloadType)}
             </span>
           )}
           {itemsPerBox != null && itemsPerBox !== '' && (
             <span className="text-xs bg-gray-100 border border-gray-200 rounded px-2 py-0.5">
-              <span className="text-gray-400">Szt w box:</span> {String(itemsPerBox)} szt.
+              <span className="text-gray-400">Items per box:</span> {String(itemsPerBox)} pcs
             </span>
           )}
           {supplierName && (
             <span className="text-xs bg-gray-100 border border-gray-200 rounded px-2 py-0.5">
-              <span className="text-gray-400">Dostawca:</span> {supplierName}
+              <span className="text-gray-400">Supplier:</span> {supplierName}
             </span>
           )}
         </div>
 
           {marginRaw != null && marginRaw !== '' && (
             <span className="text-xs bg-gray-100 border border-gray-200 rounded px-2 py-0.5">
-              <span className="text-gray-400">Marża:</span> {String(marginRaw)}%
+              <span className="text-gray-400">Margin:</span> {String(marginRaw)}%
             </span>
           )}
 
         {isInvalid && (
-          <p className="text-xs text-red-500 mt-1">Brakujące pola metadanych — edytuj wariant.</p>
+          <p className="text-xs text-red-500 mt-1">Missing metadata fields — edit variant.</p>
         )}
       </div>
 
       {/* Right column — quantity */}
       <div className="w-44 p-3 flex flex-col justify-center gap-2 shrink-0">
         <Label htmlFor={`qty-${variant.id}`} className="text-xs text-gray-500">
-          Zamów ten produkt:
+          Order quantity:
         </Label>
         <div className="flex items-center gap-2">
           <Input
@@ -223,7 +223,7 @@ function VariantRow({
             onFocus={(e) => e.target.select()}
             className="h-8 text-sm w-20"
           />
-          <span className="text-xs text-gray-500">jednostek</span>
+          <span className="text-xs text-gray-500">units</span>
         </div>
       </div>
     </div>
@@ -286,7 +286,7 @@ function ProductSection({
         )}
         {totalOrdered > 0 && (
           <span className="ml-auto text-xs font-medium text-blue-600">
-            Zam: {totalOrdered} jednostek w {activeVariantCount} {activeVariantCount === 1 ? 'wariancie' : 'wariantach'}
+            Ordered: {totalOrdered} units across {activeVariantCount} {activeVariantCount === 1 ? 'variant' : 'variants'}
           </span>
         )}
         {isExpanded ? (
@@ -464,8 +464,8 @@ export default function NewContainerLoadAnalysisPage() {
           <div className="flex flex-col items-center justify-center py-32 gap-6">
             <Loader2 className="size-12 text-blue-500 animate-spin" />
             <div className="text-center">
-              <p className="text-lg font-semibold text-gray-800">Obliczenia trwają…</p>
-              <p className="text-sm text-gray-500 mt-1">Trwa optymalizacja załadunku kontenera. Prosimy czekać.</p>
+              <p className="text-lg font-semibold text-gray-800">Calculations in progress…</p>
+              <p className="text-sm text-gray-500 mt-1">Container load optimization is running. Please wait.</p>
             </div>
           </div>
         </PageBody>
@@ -515,7 +515,7 @@ export default function NewContainerLoadAnalysisPage() {
             <div className="flex items-center justify-between mb-3">
               <Label>Containers</Label>
               <Button type="button" variant="outline" size="sm" onClick={addContainer}>
-                Dodaj kontener
+                Add container
               </Button>
             </div>
             {selectedContainers.length > 0 && (
@@ -537,7 +537,7 @@ export default function NewContainerLoadAnalysisPage() {
                       size="sm"
                       onClick={() => removeContainer(sc.key)}
                     >
-                      Usuń kontener
+                      Remove container
                     </Button>
                   </div>
                 ))}

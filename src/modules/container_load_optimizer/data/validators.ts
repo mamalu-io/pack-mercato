@@ -12,6 +12,7 @@ export const packageInputSchema = z.object({
 
 export const containerInputSchema = z.object({
   id: z.string().min(1),
+  type: z.string().min(1),
   width: z.number().positive(),
   height: z.number().positive(),
   depth: z.number().positive(),

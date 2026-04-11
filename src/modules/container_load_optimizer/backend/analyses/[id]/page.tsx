@@ -58,6 +58,7 @@ type DetailedPlan = {
 
 type InputContainer = {
   id: string
+  type: string
   width: number
   height: number
   depth: number
@@ -101,9 +102,9 @@ function StatCard({ label, value, sub }: { label: string; value: string | number
   )
 }
 
-function NetMarginChart({ containers }: { containers: ContainerPlan[] }) {
+function NetMarginChart({ containers, typeById }: { containers: ContainerPlan[]; typeById: Record<string, string> }) {
   const data = containers.map((c, i) => ({
-    label: `#${i + 1} ${c.containerId}`,
+    label: `#${i + 1} ${typeById[c.containerId] ?? c.containerId}`,
     margin: c.totalProfitMargin ?? 0,
   }))
 
@@ -158,12 +159,91 @@ function NetMarginChart({ containers }: { containers: ContainerPlan[] }) {
   )
 }
 
+function FilledContainersTable({ containers, typeById }: { containers: ContainerPlan[]; typeById: Record<string, string> }) {
+  if (containers.length === 0) return null
+
+  return (
+    <div className="rounded-xl border border-gray-200 bg-white overflow-hidden">
+      <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide px-5 pt-5 pb-3">
+        Filled containers
+      </p>
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="border-t border-gray-100 bg-gray-50">
+            <th className="text-left px-5 py-2.5 text-xs font-medium text-gray-500 uppercase tracking-wide">
+              #
+            </th>
+            <th className="text-left px-5 py-2.5 text-xs font-medium text-gray-500 uppercase tracking-wide">
+              Type
+            </th>
+            <th className="text-left px-5 py-2.5 text-xs font-medium text-gray-500 uppercase tracking-wide">
+              Packages
+            </th>
+            <th className="text-left px-5 py-2.5 text-xs font-medium text-gray-500 uppercase tracking-wide">
+              Volume fill
+            </th>
+            <th className="text-left px-5 py-2.5 text-xs font-medium text-gray-500 uppercase tracking-wide">
+              Cost
+            </th>
+            <th className="text-left px-5 py-2.5 text-xs font-medium text-gray-500 uppercase tracking-wide">
+              Net margin
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {containers.map((c, i) => {
+            const containerVol = c.width * c.height * c.depth
+            const usedVol = c.placedPackages.reduce(
+              (sum, p) => sum + p.width * p.height * p.depth,
+              0,
+            )
+            const utilPct = containerVol > 0 ? Math.round((usedVol / containerVol) * 100) : 0
+            const margin = c.totalProfitMargin ?? 0
+
+            return (
+              <tr key={i} className="border-t border-gray-100 hover:bg-gray-50 transition-colors">
+                <td className="px-5 py-3 font-mono text-xs text-gray-700">#{i + 1}</td>
+                <td className="px-5 py-3 font-mono text-xs text-gray-700">{typeById[c.containerId] ?? c.containerId}</td>
+                <td className="px-5 py-3 text-gray-700">{c.placedPackages.length}</td>
+                <td className="px-5 py-3">
+                  <div className="flex items-center gap-2">
+                    <div className="w-24 h-1.5 rounded-full bg-gray-100 overflow-hidden">
+                      <div
+                        className="h-full rounded-full"
+                        style={{
+                          width: `${utilPct}%`,
+                          background: utilPct > 80 ? '#22c55e' : utilPct > 50 ? '#3a7fd5' : '#f59e0b',
+                        }}
+                      />
+                    </div>
+                    <span className="text-xs font-mono text-gray-600">{utilPct}%</span>
+                  </div>
+                </td>
+                <td className="px-5 py-3 font-mono text-xs text-gray-700">
+                  ${(c.cost ?? 0).toLocaleString('en-US')}
+                </td>
+                <td className="px-5 py-3 font-mono text-xs">
+                  <span className={margin >= 0 ? 'text-green-700' : 'text-red-600'}>
+                    ${margin.toLocaleString('en-US')}
+                  </span>
+                </td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
 function SummaryTab({ analysis }: { analysis: AnalysisDetail }) {
   const filledContainers = analysis.result?.detailedPlan?.containers ?? []
   const submittedContainers = analysis.input?.containers ?? []
   const totalNetMargin = filledContainers.reduce((sum, c) => sum + (c.totalProfitMargin ?? 0), 0)
   const totalCost = analysis.result?.detailedPlan?.totalCost
     ?? filledContainers.reduce((sum, c) => sum + (c.cost ?? 0), 0)
+
+  const typeById = Object.fromEntries(submittedContainers.map((c) => [c.id, c.type]))
 
   return (
     <div className="flex flex-col gap-6">
@@ -190,8 +270,11 @@ function SummaryTab({ analysis }: { analysis: AnalysisDetail }) {
 
       {/* Bar chart */}
       {filledContainers.length > 0 && (
-        <NetMarginChart containers={filledContainers} />
+        <NetMarginChart containers={filledContainers} typeById={typeById} />
       )}
+
+      {/* Filled containers table */}
+      <FilledContainersTable containers={filledContainers} typeById={typeById} />
 
       {filledContainers.length === 0 && (
         <p className="text-sm text-gray-400">No containers were filled in this analysis.</p>
@@ -310,12 +393,19 @@ export default function AnalysisDetailPage({ params }: { params: { id: string } 
             {/* Tab content */}
             {activeTab === 'summary' && <SummaryTab analysis={data} />}
 
-            {activeTab === 'visualizer' && data.result?.detailedPlan?.containers && data.result.detailedPlan.containers.length > 0 && (
-              <ContainerVisualizer
-                containers={data.result.detailedPlan.containers}
-                unfittedPackages={data.result.detailedPlan.unfittedPackages ?? []}
-              />
-            )}
+            {activeTab === 'visualizer' && data.result?.detailedPlan?.containers && data.result.detailedPlan.containers.length > 0 && (() => {
+              const inputTypeById = Object.fromEntries((data.input?.containers ?? []).map((c) => [c.id, c.type]))
+              const enriched = data.result.detailedPlan.containers.map((c) => ({
+                ...c,
+                containerType: inputTypeById[c.containerId],
+              }))
+              return (
+                <ContainerVisualizer
+                  containers={enriched}
+                  unfittedPackages={data.result.detailedPlan.unfittedPackages ?? []}
+                />
+              )
+            })()}
 
             {activeTab === 'visualizer' && (!data.result?.detailedPlan?.containers || data.result.detailedPlan.containers.length === 0) && (
               <p className="text-sm text-gray-400">No visualizer data available.</p>

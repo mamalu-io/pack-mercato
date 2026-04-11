@@ -19,6 +19,7 @@ type PlacedPackage = {
 
 type Container = {
   containerId: string
+  containerType?: string
   width: number
   height: number
   depth: number
@@ -217,7 +218,7 @@ export function ContainerVisualizer({ containers, unfittedPackages = [] }: Props
             }}
           >
             <span style={{ color: activeIdx === i ? '#3a7fd5' : '#94a3b8', marginRight: 7, fontSize: 10 }}>{i + 1}</span>
-            {c.containerId}
+            {c.containerType ?? c.containerId}
           </button>
         ))}
         {/* Left overs tab */}
@@ -271,7 +272,7 @@ export function ContainerVisualizer({ containers, unfittedPackages = [] }: Props
                 boxShadow: '0 1px 4px rgba(0,0,0,0.08)',
               }}
             >
-              <strong style={{ color: '#1d4ed8', fontSize: 13 }}>{container.containerId}</strong>
+              <strong style={{ color: '#1d4ed8', fontSize: 13 }}>{container.containerType ?? container.containerId}</strong>
               <br />
               {container.width} × {container.height} × {container.depth} cm
               <br />
