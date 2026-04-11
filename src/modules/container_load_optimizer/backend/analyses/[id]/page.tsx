@@ -171,7 +171,10 @@ function FilledContainersTable({ containers, typeById }: { containers: Container
         <thead>
           <tr className="border-t border-gray-100 bg-gray-50">
             <th className="text-left px-5 py-2.5 text-xs font-medium text-gray-500 uppercase tracking-wide">
-              #
+              No.
+            </th>
+            <th className="text-left px-5 py-2.5 text-xs font-medium text-gray-500 uppercase tracking-wide">
+              ID
             </th>
             <th className="text-left px-5 py-2.5 text-xs font-medium text-gray-500 uppercase tracking-wide">
               Type
@@ -203,6 +206,7 @@ function FilledContainersTable({ containers, typeById }: { containers: Container
             return (
               <tr key={i} className="border-t border-gray-100 hover:bg-gray-50 transition-colors">
                 <td className="px-5 py-3 font-mono text-xs text-gray-700">#{i + 1}</td>
+                <td className="px-5 py-3 font-mono text-xs text-gray-400">{c.containerId.slice(0, 3)}</td>
                 <td className="px-5 py-3 font-mono text-xs text-gray-700">{typeById[c.containerId] ?? c.containerId}</td>
                 <td className="px-5 py-3 text-gray-700">{c.placedPackages.length}</td>
                 <td className="px-5 py-3">

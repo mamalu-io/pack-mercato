@@ -219,6 +219,9 @@ export function ContainerVisualizer({ containers, unfittedPackages = [] }: Props
           >
             <span style={{ color: activeIdx === i ? '#3a7fd5' : '#94a3b8', marginRight: 7, fontSize: 10 }}>{i + 1}</span>
             {c.containerType ?? c.containerId}
+            <span style={{ color: activeIdx === i ? '#93c5fd' : '#cbd5e1', marginLeft: 4 }}>
+              ({c.containerId.slice(0, 3)})
+            </span>
           </button>
         ))}
         {/* Left overs tab */}
