@@ -8,6 +8,7 @@ import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
 import { LoadingMessage, ErrorMessage } from '@open-mercato/ui/backend/detail'
 import { EmptyState } from '@open-mercato/ui/backend/EmptyState'
 import { ProductImageCell } from '@open-mercato/core/modules/catalog/components/products/ProductImageCell'
+import { ChevronDown, ChevronUp } from 'lucide-react'
 
 type Dimensions = {
   width: number | null
@@ -53,7 +54,6 @@ function getSupplierName(v: ProductVariant): string | null {
 }
 
 const REQUIRED_METADATA_KEYS = [
-  'weight',
   'supplier-name',
   'items-quantity',
   'expected-margin',
@@ -106,7 +106,7 @@ function VariantRow({
           )}
         </div>
 
-        <dl className="grid grid-cols-2 gap-x-6 gap-y-0.5 text-xs text-gray-600">
+        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs text-gray-600">
           {variant.sku && (
             <>
               <dt className="font-medium text-gray-400">SKU</dt>
@@ -137,12 +137,15 @@ function VariantRow({
         </dl>
 
         {hasOptionValues && (
-          <div className="mt-1.5 flex flex-wrap gap-1">
-            {Object.entries(variant.option_values!).map(([key, val]) => (
-              <span key={key} className="text-xs bg-gray-100 border border-gray-200 rounded px-2 py-0.5">
-                <span className="text-gray-400">{key}:</span> {String(val)}
-              </span>
-            ))}
+          <div className="mt-1.5">
+            <p className="text-xs font-medium text-gray-400 uppercase tracking-wide mb-1">Option values</p>
+            <div className="flex flex-wrap gap-1">
+              {Object.entries(variant.option_values!).map(([key, val]) => (
+                <span key={key} className="text-xs bg-gray-100 border border-gray-200 rounded px-2 py-0.5">
+                  <span className="text-gray-400">{key}:</span> {String(val)}
+                </span>
+              ))}
+            </div>
           </div>
         )}
 
@@ -216,6 +219,8 @@ function ProductSection({
   state: AnalysisState
   onVariantChange: (variantId: string, quantity: number) => void
 }) {
+  const [isExpanded, setIsExpanded] = React.useState(true)
+
   const { data, isLoading } = useQuery({
     queryKey: ['clo', 'variants', product.id],
     queryFn: () =>
@@ -233,7 +238,11 @@ function ProductSection({
 
   return (
     <div className="border border-gray-200 rounded-lg overflow-hidden">
-      <div className="flex items-center gap-3 px-4 py-3 bg-gray-50 border-b border-gray-200">
+      <button
+        type="button"
+        onClick={() => setIsExpanded((v) => !v)}
+        className="w-full flex items-center gap-3 px-4 py-3 bg-gray-50 border-b border-gray-200 text-left hover:bg-gray-100 transition-colors"
+      >
         <ProductImageCell
           mediaId={product.default_media_id}
           mediaUrl={product.default_media_url}
@@ -246,23 +255,30 @@ function ProductSection({
         {!product.is_active && (
           <span className="text-xs bg-gray-100 text-gray-500 rounded px-1.5 py-0.5">Inactive</span>
         )}
-      </div>
-      <div className="p-4">
-        {isLoading ? (
-          <p className="text-sm text-gray-400">Loading variants...</p>
+        {isExpanded ? (
+          <ChevronUp className="size-4 text-gray-400 shrink-0" />
         ) : (
-          <div className="flex flex-col gap-2">
-            {variants.map((v) => (
-              <VariantRow
-                key={v.id}
-                variant={v}
-                quantity={state[v.id]?.quantity ?? 0}
-                onQuantityChange={onVariantChange}
-              />
-            ))}
-          </div>
+          <ChevronDown className="size-4 text-gray-400 shrink-0" />
         )}
-      </div>
+      </button>
+      {isExpanded && (
+        <div className="p-4">
+          {isLoading ? (
+            <p className="text-sm text-gray-400">Loading variants...</p>
+          ) : (
+            <div className="flex flex-col gap-2">
+              {variants.map((v) => (
+                <VariantRow
+                  key={v.id}
+                  variant={v}
+                  quantity={state[v.id]?.quantity ?? 0}
+                  onQuantityChange={onVariantChange}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   )
 }
