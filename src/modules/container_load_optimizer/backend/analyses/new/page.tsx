@@ -1,14 +1,17 @@
 "use client"
 import * as React from 'react'
+import { useRouter } from 'next/navigation'
 import { useQuery } from '@tanstack/react-query'
 import { Page, PageBody, PageHeader } from '@open-mercato/ui/backend/Page'
 import { Input } from '@open-mercato/ui/primitives/input'
 import { Label } from '@open-mercato/ui/primitives/label'
+import { Button } from '@open-mercato/ui/primitives/button'
 import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
 import { LoadingMessage, ErrorMessage } from '@open-mercato/ui/backend/detail'
 import { EmptyState } from '@open-mercato/ui/backend/EmptyState'
+import { flash } from '@open-mercato/ui/backend/FlashMessages'
 import { ProductImageCell } from '@open-mercato/core/modules/catalog/components/products/ProductImageCell'
-import { ChevronDown, ChevronUp } from 'lucide-react'
+import { ChevronDown, ChevronUp, Loader2 } from 'lucide-react'
 
 type Dimensions = {
   width: number | null
@@ -44,6 +47,7 @@ type Product = {
 
 type VariantConfig = {
   quantity: number
+  variant: ProductVariant
 }
 
 type AnalysisState = Record<string, VariantConfig>
@@ -54,12 +58,23 @@ function getSupplierName(v: ProductVariant): string | null {
 }
 
 const CLO_INBOUND_PAYLOAD_DIMENSIONS: Record<string, { width: number; height: number; depth: number }> = {
-  EURO_PALLET:     { width: 800,  height: 144, depth: 1200 },
-  HALF_PALLET:     { width: 600,  height: 144, depth: 800  },
-  WOODEN_CRATE_SM: { width: 600,  height: 400, depth: 800  },
-  WOODEN_CRATE_LG: { width: 1200, height: 800, depth: 1000 },
-  INDUSTRIAL_DRUM: { width: 610,  height: 880, depth: 610  },
+  EURO_PALLET:     { width: 120, height: 100, depth: 140 },
+  HALF_PALLET:     { width: 80,  height: 60,  depth: 120 },
+  WOODEN_CRATE_SM: { width: 60,  height: 60,  depth: 60  },
+  WOODEN_CRATE_LG: { width: 100, height: 80,  depth: 100 },
+  INDUSTRIAL_DRUM: { width: 60,  height: 90,  depth: 60  },
 }
+
+const HARDCODED_CONTAINERS = [
+  {
+    id: 'ISO_40HQ',
+    width: 1200,
+    height: 234,
+    depth: 270,
+    maxWeight: 26500,
+    cost: 3800.0,
+  },
+]
 
 const REQUIRED_METADATA_KEYS = [
   'clo-supplier-name',
@@ -85,7 +100,7 @@ function VariantRow({
 }: {
   variant: ProductVariant
   quantity: number
-  onQuantityChange: (variantId: string, quantity: number) => void
+  onQuantityChange: (variantId: string, quantity: number, variant: ProductVariant) => void
 }) {
   const missingFields = validateVariant(variant)
   const isInvalid = missingFields.length > 0
@@ -218,7 +233,7 @@ function VariantRow({
             onChange={(e) => {
               const raw = parseInt(e.target.value, 10)
               const clamped = isNaN(raw) ? 0 : Math.min(100, Math.max(0, raw))
-              onQuantityChange(variant.id, clamped)
+              onQuantityChange(variant.id, clamped, variant)
             }}
             className="h-8 text-sm w-24"
           />
@@ -245,7 +260,7 @@ function ProductSection({
   product: Product
   supplierFilter: string | null
   state: AnalysisState
-  onVariantChange: (variantId: string, quantity: number) => void
+  onVariantChange: (variantId: string, quantity: number, variant: ProductVariant) => void
 }) {
   const [isExpanded, setIsExpanded] = React.useState(true)
 
@@ -312,16 +327,17 @@ function ProductSection({
 }
 
 export default function NewContainerLoadAnalysisPage() {
+  const router = useRouter()
   const [analysisName, setAnalysisName] = React.useState('')
   const [selectedSupplier, setSelectedSupplier] = React.useState<string>('')
   const [analysisState, setAnalysisState] = React.useState<AnalysisState>({})
+  const [isSubmitting, setIsSubmitting] = React.useState(false)
 
   const { data: productsData, isLoading, isError } = useQuery({
     queryKey: ['clo', 'products'],
     queryFn: () => apiCall<{ items: Product[]; total: number }>('/api/catalog/products?pageSize=100'),
   })
 
-  // Fetch all variants to extract unique clo-supplier-name values
   const { data: allVariantsData } = useQuery({
     queryKey: ['clo', 'all-variants-meta'],
     queryFn: () =>
@@ -342,20 +358,110 @@ export default function NewContainerLoadAnalysisPage() {
 
   const supplierFilter = selectedSupplier || null
 
-  function handleVariantChange(variantId: string, quantity: number) {
+  function handleVariantChange(variantId: string, quantity: number, variant: ProductVariant) {
     setAnalysisState((prev) => {
       if (quantity === 0) {
         const next = { ...prev }
         delete next[variantId]
         return next
       }
-      return { ...prev, [variantId]: { quantity } }
+      return { ...prev, [variantId]: { quantity, variant } }
     })
+  }
+
+  const activeConfigs = Object.values(analysisState).filter((c) => c.quantity > 0)
+  const canSubmit = analysisName.trim().length > 0 && activeConfigs.length > 0 && !isSubmitting
+
+  async function handleSubmit() {
+    if (!canSubmit) return
+
+    const variantPrices = await Promise.all(
+      activeConfigs.map(({ variant }) =>
+        apiCall<{ items: { unit_price_net: number | null; unit_price_gross: number | null }[] }>(
+          `/api/catalog/prices?variantId=${encodeURIComponent(variant.id)}&page=1&pageSize=1`,
+        ).then((res) => {
+          const first = res.result?.items?.[0]
+          return { variantId: variant.id, price: first?.unit_price_net ?? first?.unit_price_gross ?? 0 }
+        }),
+      ),
+    )
+    const priceByVariantId = Object.fromEntries(variantPrices.map(({ variantId, price }) => [variantId, price]))
+
+    const packages = activeConfigs.map(({ quantity, variant }) => {
+      const type = String(variant.metadata?.['clo-inbound-payload-type'] ?? '')
+      const dims = CLO_INBOUND_PAYLOAD_DIMENSIONS[type] ?? { width: 0, height: 0, depth: 0 }
+      const weight = Number(variant.metadata?.['clo-inbound-box-weight'] ?? 0)
+      const itemsQuantity = Number(variant.metadata?.['clo-items-quantity'] ?? 0)
+      const unitPrice = priceByVariantId[variant.id] ?? 0
+      const expectedMargin = Number(variant.metadata?.['clo-expected-margin'] ?? 0)
+      const profitPerUnit = (itemsQuantity * unitPrice) * 0.01 * expectedMargin
+      return {
+        type,
+        width: dims.width,
+        height: dims.height,
+        depth: dims.depth,
+        weight,
+        profitPerUnit,
+        quantity,
+      }
+    })
+
+    setIsSubmitting(true)
+    try {
+      const createRes = await apiCall<{ id: string }>(
+        '/api/container_load_optimizer/analyses',
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            name: analysisName.trim(),
+            input: { packages, containers: HARDCODED_CONTAINERS },
+          }),
+        },
+      )
+
+      if (!createRes.result?.id) {
+        throw new Error('Failed to create analysis')
+      }
+
+      const analysisId = createRes.result.id
+
+      await apiCall(
+        `/api/container_load_optimizer/analyses/${analysisId}/run`,
+        { method: 'POST' },
+      )
+
+      router.push(`/backend/analyses/${analysisId}`)
+    } catch (err) {
+      flash(err instanceof Error ? err.message : 'Failed to run analysis', 'error')
+      setIsSubmitting(false)
+    }
+  }
+
+  const submitButton = (
+    <Button onClick={handleSubmit} disabled={!canSubmit}>
+      Uruchom analize
+    </Button>
+  )
+
+  if (isSubmitting) {
+    return (
+      <Page>
+        <PageBody>
+          <div className="flex flex-col items-center justify-center py-32 gap-6">
+            <Loader2 className="size-12 text-blue-500 animate-spin" />
+            <div className="text-center">
+              <p className="text-lg font-semibold text-gray-800">Obliczenia trwają…</p>
+              <p className="text-sm text-gray-500 mt-1">Trwa optymalizacja załadunku kontenera. Prosimy czekać.</p>
+            </div>
+          </div>
+        </PageBody>
+      </Page>
+    )
   }
 
   return (
     <Page>
-      <PageHeader title="New container load analysis" />
+      <PageHeader title="New container load analysis" actions={submitButton} />
       <PageBody>
         {/* Filters bar */}
         <div className="flex flex-wrap items-end gap-4 p-4 bg-gray-50 border border-gray-200 rounded-lg mb-6">
@@ -383,6 +489,12 @@ export default function NewContainerLoadAnalysisPage() {
               ))}
             </select>
           </div>
+
+          {activeConfigs.length > 0 && (
+            <p className="text-sm text-gray-500 self-end pb-1">
+              {activeConfigs.length} variant{activeConfigs.length !== 1 ? 's' : ''} selected
+            </p>
+          )}
         </div>
 
         {/* Products list */}

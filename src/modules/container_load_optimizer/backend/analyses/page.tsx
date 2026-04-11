@@ -12,6 +12,7 @@ import { EnumBadge, type EnumBadgeMap } from '@open-mercato/ui/backend/ValueIcon
 import { flash } from '@open-mercato/ui/backend/FlashMessages'
 import { useConfirmDialog } from '@open-mercato/ui/backend/confirm-dialog'
 import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
+import { RefreshCw } from 'lucide-react'
 
 type AnalysisRow = {
   id: string
@@ -44,6 +45,28 @@ export default function ContainerLoadAnalysesPage() {
   const queryClient = useQueryClient()
   const { confirm, ConfirmDialogElement } = useConfirmDialog()
   const [page, setPage] = React.useState(1)
+  const [isRefreshing, setIsRefreshing] = React.useState(false)
+
+  async function handleRefresh() {
+    setIsRefreshing(true)
+    try {
+      const res = await apiCall<{ updated: { id: string; status: string }[]; failed: string[] }>(
+        '/api/container_load_optimizer/analyses/refresh',
+        { method: 'POST' },
+      )
+      const { updated = [], failed = [] } = res.result ?? {}
+      if (failed.length > 0) {
+        flash(`Refresh completed with ${failed.length} error(s)`, 'error')
+      } else {
+        flash(`Refreshed ${updated.length} analysis(analyses)`, 'success')
+      }
+      queryClient.invalidateQueries({ queryKey: ['clo', 'analyses'] })
+    } catch (err) {
+      flash(err instanceof Error ? err.message : 'Refresh failed', 'error')
+    } finally {
+      setIsRefreshing(false)
+    }
+  }
 
   const { data, isLoading } = useQuery<AnalysesResponse>({
     queryKey: ['clo', 'analyses', page],
@@ -97,9 +120,15 @@ export default function ContainerLoadAnalysesPage() {
   }
 
   const toolbar = (
-    <Button asChild>
-      <Link href="/backend/analyses/new">New analysis</Link>
-    </Button>
+    <div className="flex gap-2">
+      <Button variant="outline" onClick={handleRefresh} disabled={isRefreshing}>
+        <RefreshCw className={`size-4 mr-2 ${isRefreshing ? 'animate-spin' : ''}`} />
+        Refresh
+      </Button>
+      <Button asChild>
+        <Link href="/backend/analyses/new">New analysis</Link>
+      </Button>
+    </div>
   )
 
   return (
@@ -123,7 +152,7 @@ export default function ContainerLoadAnalysesPage() {
               ]}
             />
           )}
-          onRowClick={(row) => router.push(`/backend/container_load_optimizer/analyses/${row.id}`)}
+          onRowClick={(row) => router.push(`/backend/analyses/${row.id}`)}
           pagination={{
             page,
             pageSize: PAGE_SIZE,

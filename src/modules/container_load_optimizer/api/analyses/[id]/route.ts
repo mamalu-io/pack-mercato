@@ -49,8 +49,7 @@ export async function DELETE(_req: Request, ctx: { params: { id: string } }) {
   const result = await loadOwned(ctx.params.id)
   if ('error' in result) return result.error
   const { em, row } = result
-  row.deletedAt = new Date()
-  await em.persistAndFlush(row)
+  await em.removeAndFlush(row)
   return json({ ok: true })
 }
 

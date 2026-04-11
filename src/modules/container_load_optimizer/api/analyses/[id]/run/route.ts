@@ -3,17 +3,24 @@ import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
 import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi'
 import { ContainerLoadAnalysis } from '../../../../data/entities'
 import { analysisInputSchema, type AnalysisInput } from '../../../../data/validators'
-import { createOptimizerClient } from '../../../../lib/mock-optimizer-client'
+import { packRequest, pollJob } from '../../../../lib/optimizer-client'
 
 export const metadata = {
   POST: { requireAuth: true, requireFeatures: ['container_load_optimizer.analyses.manage'] },
 }
+
+const POLL_INTERVAL_MS = 2000
+const MAX_POLL_ATTEMPTS = 30
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
     headers: { 'content-type': 'application/json' },
   })
+}
+
+function sleep(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
 export async function POST(_req: Request, ctx: { params: { id: string } }) {
@@ -42,12 +49,33 @@ export async function POST(_req: Request, ctx: { params: { id: string } }) {
   await em.persistAndFlush(row)
 
   try {
-    const client = createOptimizerClient()
-    const response = await client.runAnalysis(parsedInput.data as AnalysisInput)
-    row.status = response.status === 'DONE' ? 'done' : 'failed'
-    row.externalJobId = response.jobId
-    row.resultJson = response
+    const initial = await packRequest(parsedInput.data as AnalysisInput)
+
+    await sleep(1500);
+
+    row.externalJobId = initial.jobId
+    row.resultJson = initial
     await em.persistAndFlush(row)
+
+    let current = initial
+    let attempts = 0
+
+    while (current.status === 'RUNNING' && attempts < MAX_POLL_ATTEMPTS) {
+      await sleep(POLL_INTERVAL_MS)
+      current = await pollJob(initial.jobId)
+      row.resultJson = current
+      await em.persistAndFlush(row)
+      attempts++
+    }
+
+    if (current.status === 'DONE') {
+      row.status = 'done'
+    } else {
+      row.status = 'failed'
+      row.errorMessage = 'Analysis did not complete within timeout'
+    }
+    await em.persistAndFlush(row)
+
     return json({
       id: row.id,
       status: row.status,
