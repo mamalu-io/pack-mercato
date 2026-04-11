@@ -8,20 +8,12 @@ import { Page, PageHeader, PageBody } from '@open-mercato/ui/backend/Page'
 import { DataTable } from '@open-mercato/ui/backend/DataTable'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { RowActions } from '@open-mercato/ui/backend/RowActions'
-import { EnumBadge, type EnumBadgeMap } from '@open-mercato/ui/backend/ValueIcons'
 import { flash } from '@open-mercato/ui/backend/FlashMessages'
 import { useConfirmDialog } from '@open-mercato/ui/backend/confirm-dialog'
 import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
 import { RefreshCw } from 'lucide-react'
-
-type AnalysisRow = {
-  id: string
-  name: string
-  status: 'draft' | 'running' | 'done' | 'failed'
-  externalJobId: string | null
-  createdAt: string | null
-  updatedAt: string | null
-}
+import { AnalysisStatusBadge } from '../_components/AnalysisStatusBadge'
+import { type AnalysisRow } from './_shared'
 
 type AnalysesResponse = {
   items: AnalysisRow[]
@@ -29,13 +21,6 @@ type AnalysesResponse = {
   page: number
   pageSize: number
   totalPages: number
-}
-
-const STATUS_MAP: EnumBadgeMap = {
-  draft: { label: 'Draft', className: 'border-gray-200 text-gray-600 bg-gray-50' },
-  running: { label: 'Running', className: 'border-blue-200 text-blue-700 bg-blue-50' },
-  done: { label: 'Done', className: 'border-green-200 text-green-700 bg-green-50' },
-  failed: { label: 'Failed', className: 'border-red-200 text-red-700 bg-red-50' },
 }
 
 const PAGE_SIZE = 25
@@ -88,9 +73,7 @@ export default function ContainerLoadAnalysesPage() {
       accessorKey: 'status',
       header: 'Status',
       meta: { priority: 2 },
-      cell: ({ getValue }) => (
-        <EnumBadge value={getValue() as string} map={STATUS_MAP} />
-      ),
+      cell: ({ getValue }) => <AnalysisStatusBadge value={getValue() as string} />,
     },
     {
       accessorKey: 'createdAt',

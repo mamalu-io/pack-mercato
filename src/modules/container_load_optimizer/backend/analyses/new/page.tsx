@@ -12,7 +12,8 @@ import { EmptyState } from '@open-mercato/ui/backend/EmptyState'
 import { flash } from '@open-mercato/ui/backend/FlashMessages'
 import { ProductImageCell } from '@open-mercato/core/modules/catalog/components/products/ProductImageCell'
 import { ChevronDown, ChevronUp, Loader2 } from 'lucide-react'
-import { CLO_INBOUND_PAYLOAD_DIMENSIONS } from '../../../lib/payload-types'
+import { CLO_INBOUND_PAYLOAD_DIMENSIONS } from '../../../lib/package-visualization'
+import { CONTAINER_SPECS, CONTAINER_SPEC_BY_TYPE } from '../../../lib/containers'
 
 type Dimensions = {
   width: number | null
@@ -57,42 +58,6 @@ function getSupplierName(v: ProductVariant): string | null {
   const val = v.metadata?.['clo-supplier-name']
   return typeof val === 'string' ? val : null
 }
-
-
-const HARDCODED_CONTAINERS = [
-  {
-    type: 'ISO_20ST',
-    width: 589,
-    height: 239,
-    depth: 235,
-    maxWeight: 28200,
-    cost: 2200.0,
-  },
-  {
-    type: 'ISO_40ST',
-    width: 1203,
-    height: 239,
-    depth: 235,
-    maxWeight: 26680,
-    cost: 3200.0,
-  },
-  {
-    type: 'ISO_40HQ',
-    width: 1200,
-    height: 270,
-    depth: 234,
-    maxWeight: 26500,
-    cost: 3800.0,
-  },
-  {
-    type: 'ISO_45HQ',
-    width: 1351,
-    height: 270,
-    depth: 235,
-    maxWeight: 27700,
-    cost: 4200.0,
-  },
-]
 
 const REQUIRED_METADATA_KEYS = [
   'clo-supplier-name',
@@ -176,13 +141,12 @@ function VariantRow({
               <span className="text-gray-400">Supplier:</span> {supplierName}
             </span>
           )}
-        </div>
-
           {marginRaw != null && marginRaw !== '' && (
             <span className="text-xs bg-gray-100 border border-gray-200 rounded px-2 py-0.5">
               <span className="text-gray-400">Margin:</span> {String(marginRaw)}%
             </span>
           )}
+        </div>
 
         {isInvalid && (
           <p className="text-xs text-red-500 mt-1">Missing metadata fields — edit variant.</p>
@@ -329,7 +293,7 @@ export default function NewContainerLoadAnalysisPage() {
   function addContainer() {
     setSelectedContainers((prev) => [
       ...prev,
-      { key: crypto.randomUUID(), containerType: HARDCODED_CONTAINERS[0].type },
+      { key: crypto.randomUUID(), containerType: CONTAINER_SPECS[0].type },
     ])
   }
 
@@ -405,16 +369,13 @@ export default function NewContainerLoadAnalysisPage() {
       const unitPrice = priceByVariantId[variant.id] ?? 0
       const expectedMargin = Number(variant.metadata?.['clo-expected-margin'] ?? 0)
       const profitPerUnit = (itemsQuantity * unitPrice) * 0.01 * expectedMargin
-      return {
-        type,
-        width: dims.width,
-        height: dims.height,
-        depth: dims.depth,
-        weight,
-        profitPerUnit,
-        quantity,
-      }
+      return { type, width: dims.width, height: dims.height, depth: dims.depth, weight, profitPerUnit, quantity }
     })
+
+    const containers = selectedContainers.map((sc) => ({
+      id: sc.key,
+      ...CONTAINER_SPEC_BY_TYPE[sc.containerType]!,
+    }))
 
     setIsSubmitting(true)
     try {
@@ -422,23 +383,14 @@ export default function NewContainerLoadAnalysisPage() {
         '/api/container_load_optimizer/analyses',
         {
           method: 'POST',
-          body: JSON.stringify({
-            name: analysisName.trim(),
-            input: { packages, containers: selectedContainers.map((sc) => ({ id: sc.key, ...HARDCODED_CONTAINERS.find((c) => c.type === sc.containerType)! })) },
-          }),
+          body: JSON.stringify({ name: analysisName.trim(), input: { packages, containers } }),
         },
       )
 
-      if (!createRes.result?.id) {
-        throw new Error('Failed to create analysis')
-      }
-
+      if (!createRes.result?.id) throw new Error('Failed to create analysis')
       const analysisId = createRes.result.id
 
-      await apiCall(
-        `/api/container_load_optimizer/analyses/${analysisId}/run`,
-        { method: 'POST' },
-      )
+      await apiCall(`/api/container_load_optimizer/analyses/${analysisId}/run`, { method: 'POST' })
 
       router.push(`/backend/analyses/${analysisId}`)
     } catch (err) {
@@ -460,8 +412,8 @@ export default function NewContainerLoadAnalysisPage() {
           <div className="flex flex-col items-center justify-center py-32 gap-6">
             <Loader2 className="size-12 text-blue-500 animate-spin" />
             <div className="text-center">
-              <p className="text-lg font-semibold text-gray-800">Calculations in progress…</p>
-              <p className="text-sm text-gray-500 mt-1">Container load optimization is running. Please wait.</p>
+              <p className="text-lg font-semibold text-gray-800">Submitting analysis…</p>
+              <p className="text-sm text-gray-500 mt-1">Please wait while we submit your analysis.</p>
             </div>
           </div>
         </PageBody>
@@ -523,7 +475,7 @@ export default function NewContainerLoadAnalysisPage() {
                       onChange={(e) => updateContainer(sc.key, e.target.value)}
                       className="h-9 rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus:outline-none focus:ring-1 focus:ring-ring flex-1"
                     >
-                      {HARDCODED_CONTAINERS.map((c) => (
+                      {CONTAINER_SPECS.map((c) => (
                         <option key={c.type} value={c.type}>{c.type}</option>
                       ))}
                     </select>

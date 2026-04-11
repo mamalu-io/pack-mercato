@@ -1,18 +1,13 @@
 import { getAuthFromCookies } from '@open-mercato/shared/lib/auth/server'
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
 import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi'
+import type { EntityManager } from '@mikro-orm/core'
 import { ContainerLoadAnalysis } from '../../../data/entities'
 import { pollJob } from '../../../lib/optimizer-client'
+import { json, buildTenantWhere, CONTAINER_LOAD_TAG } from '../../_utils/helpers'
 
 export const metadata = {
   POST: { requireAuth: true, requireFeatures: ['container_load_optimizer.analyses.manage'] },
-}
-
-function json(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { 'content-type': 'application/json' },
-  })
 }
 
 export async function POST(_req: Request) {
@@ -20,17 +15,11 @@ export async function POST(_req: Request) {
   if (!auth) return json({ error: 'Unauthorized' }, 401)
 
   const { resolve } = await createRequestContainer()
-  const em = resolve('em') as any
+  const em = resolve('em') as EntityManager
 
-  const where: Record<string, unknown> = { deletedAt: null }
-  if (auth.tenantId) where.tenantId = auth.tenantId
-  if (auth.orgId) where.organizationId = auth.orgId
+  const where = buildTenantWhere(auth, { status: { $ne: 'done' }, externalJobId: { $ne: null } })
 
-  const pending = (await em.find(ContainerLoadAnalysis, {
-    ...where,
-    status: { $ne: 'done' },
-    externalJobId: { $ne: null },
-  })) as ContainerLoadAnalysis[]
+  const pending = await em.find(ContainerLoadAnalysis, where) as ContainerLoadAnalysis[]
 
   const results = await Promise.allSettled(
     pending.map(async (row) => {
@@ -55,15 +44,13 @@ export async function POST(_req: Request) {
   return json({ updated, failed })
 }
 
-const containerLoadTag = 'Container Load Optimizer'
-
 export const openApi: OpenApiRouteDoc = {
-  tag: containerLoadTag,
+  tag: CONTAINER_LOAD_TAG,
   summary: 'Refresh pending analyses',
   methods: {
     POST: {
       summary: 'Poll external service for all non-done analyses and update results',
-      tags: [containerLoadTag],
+      tags: [CONTAINER_LOAD_TAG],
       responses: [{ status: 200, description: 'Refresh summary' }],
     },
   },

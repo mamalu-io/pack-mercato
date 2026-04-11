@@ -2,10 +2,10 @@
 import * as React from 'react'
 import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
-// @ts-ignore – type defs included in @types/three but path may vary
+// @ts-expect-error – OrbitControls ships without a dedicated type declaration at this import path
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { LeftoversVisualizer, type UnfittedPackage } from './LeftoversVisualizer'
-import { getPackageTypeColor } from '../../../lib/payload-types'
+import { getPackageTypeColor } from '../../../lib/package-visualization'
 
 type PlacedPackage = {
   type: string
@@ -35,12 +35,10 @@ type Props = {
   unfittedPackages?: UnfittedPackage[]
 }
 
-
 function buildScene(container: Container, typeIndex: Map<string, number>): THREE.Scene {
   const scene = new THREE.Scene()
   scene.background = new THREE.Color('#ffffff')
 
-  // Ambient + directional light
   scene.add(new THREE.AmbientLight(0xffffff, 0.7))
   const dir = new THREE.DirectionalLight(0xffffff, 0.8)
   dir.position.set(container.width, container.height * 2, container.depth)
@@ -48,35 +46,31 @@ function buildScene(container: Container, typeIndex: Map<string, number>): THREE
 
   // Container wireframe
   const cGeo = new THREE.BoxGeometry(container.width, container.height, container.depth)
-  const cEdges = new THREE.EdgesGeometry(cGeo)
   const cLine = new THREE.LineSegments(
-    cEdges,
+    new THREE.EdgesGeometry(cGeo),
     new THREE.LineBasicMaterial({ color: 0x3a7fd5, transparent: true, opacity: 0.6 }),
   )
-  // Center the container at origin
   cLine.position.set(container.width / 2, container.height / 2, container.depth / 2)
   scene.add(cLine)
 
-  // Packages
   for (const pkg of container.placedPackages) {
     const color = new THREE.Color(getPackageTypeColor(pkg.type, typeIndex))
     const geo = new THREE.BoxGeometry(pkg.width, pkg.height, pkg.depth)
 
-    // Solid fill
-    const mat = new THREE.MeshLambertMaterial({ color, transparent: true, opacity: 0.82 })
-    const mesh = new THREE.Mesh(geo, mat)
+    const mesh = new THREE.Mesh(
+      geo,
+      new THREE.MeshLambertMaterial({ color, transparent: true, opacity: 0.82 }),
+    )
     mesh.position.set(pkg.x + pkg.width / 2, pkg.y + pkg.height / 2, pkg.z + pkg.depth / 2)
     mesh.userData = pkg
     scene.add(mesh)
 
-    // Edges
-    const edges = new THREE.EdgesGeometry(geo)
-    const line = new THREE.LineSegments(
-      edges,
+    const edgeLine = new THREE.LineSegments(
+      new THREE.EdgesGeometry(geo),
       new THREE.LineBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.3 }),
     )
-    line.position.copy(mesh.position)
-    scene.add(line)
+    edgeLine.position.copy(mesh.position)
+    scene.add(edgeLine)
   }
 
   return scene
@@ -86,17 +80,18 @@ const LEFTOVERS_IDX = -1
 
 export function ContainerVisualizer({ containers, unfittedPackages = [] }: Props) {
   const mountRef = useRef<HTMLDivElement>(null)
-  // activeIdx: 0..n-1 = container tabs, LEFTOVERS_IDX = left overs tab
   const [activeIdx, setActiveIdx] = useState(0)
   const [tooltip, setTooltip] = useState<{ x: number; y: number; pkg: PlacedPackage } | null>(null)
-  const rendererRef = useRef<THREE.WebGLRenderer | null>(null)
   const frameRef = useRef<number>(0)
 
-  const typeIndex = useRef<Map<string, number>>(new Map()).current
-  // Build type index once across all containers for consistent colours
-  for (const c of containers) {
-    for (const p of c.placedPackages) getPackageTypeColor(p.type, typeIndex)
-  }
+  // Derive a stable type→color index from all containers — recomputed only when containers change
+  const typeIndex = React.useMemo<Map<string, number>>(() => {
+    const map = new Map<string, number>()
+    for (const c of containers) {
+      for (const p of c.placedPackages) getPackageTypeColor(p.type, map)
+    }
+    return map
+  }, [containers])
 
   const isLeftovers = activeIdx === LEFTOVERS_IDX
   const container = isLeftovers ? null : containers[activeIdx]
@@ -108,32 +103,27 @@ export function ContainerVisualizer({ containers, unfittedPackages = [] }: Props
     const w = el.clientWidth
     const h = el.clientHeight
 
-    // Renderer
     const renderer = new THREE.WebGLRenderer({ antialias: true })
     renderer.setPixelRatio(window.devicePixelRatio)
     renderer.setSize(w, h)
     el.appendChild(renderer.domElement)
-    rendererRef.current = renderer
 
-    // Camera
-    const camera = new THREE.PerspectiveCamera(45, w / h, 1, 10000)
     const cx = container.width / 2
     const cy = container.height / 2
     const cz = container.depth / 2
     const diag = Math.sqrt(container.width ** 2 + container.height ** 2 + container.depth ** 2)
+
+    const camera = new THREE.PerspectiveCamera(45, w / h, 1, 10000)
     camera.position.set(cx + diag * 0.9, cy + diag * 0.6, cz + diag * 0.9)
     camera.lookAt(cx, cy, cz)
 
-    // Controls
     const controls = new OrbitControls(camera, renderer.domElement)
     controls.target.set(cx, cy, cz)
     controls.enableDamping = true
     controls.update()
 
-    // Scene
     const scene = buildScene(container, typeIndex)
 
-    // Raycaster for hover
     const raycaster = new THREE.Raycaster()
     const mouse = new THREE.Vector2()
 
@@ -145,8 +135,7 @@ export function ContainerVisualizer({ containers, unfittedPackages = [] }: Props
       const meshes = scene.children.filter((c) => c instanceof THREE.Mesh) as THREE.Mesh[]
       const hits = raycaster.intersectObjects(meshes)
       if (hits.length > 0) {
-        const pkg = hits[0].object.userData as PlacedPackage
-        setTooltip({ x: e.clientX - rect.left, y: e.clientY - rect.top, pkg })
+        setTooltip({ x: e.clientX - rect.left, y: e.clientY - rect.top, pkg: hits[0].object.userData as PlacedPackage })
       } else {
         setTooltip(null)
       }
@@ -154,7 +143,6 @@ export function ContainerVisualizer({ containers, unfittedPackages = [] }: Props
 
     renderer.domElement.addEventListener('mousemove', onMouseMove)
 
-    // Resize
     const observer = new ResizeObserver(() => {
       const nw = el.clientWidth
       const nh = el.clientHeight
@@ -164,7 +152,6 @@ export function ContainerVisualizer({ containers, unfittedPackages = [] }: Props
     })
     observer.observe(el)
 
-    // Animation loop
     const animate = () => {
       frameRef.current = requestAnimationFrame(animate)
       controls.update()
@@ -178,18 +165,16 @@ export function ContainerVisualizer({ containers, unfittedPackages = [] }: Props
       observer.disconnect()
       renderer.dispose()
       el.removeChild(renderer.domElement)
-      rendererRef.current = null
     }
-  }, [activeIdx, container])
+  }, [activeIdx, container, typeIndex])
 
-  // Unique package types for legend (only relevant when a container tab is active)
   const types = container
     ? Array.from(new Set(container.placedPackages.map((p) => p.type)))
     : []
 
   return (
     <div className="rounded-xl overflow-hidden border border-gray-200 bg-white">
-      {/* Tab bar — always visible */}
+      {/* Tab bar */}
       <div
         className="flex items-stretch overflow-x-auto border-b border-gray-200"
         style={{ height: 42, background: '#f8fafc' }}
@@ -214,7 +199,6 @@ export function ContainerVisualizer({ containers, unfittedPackages = [] }: Props
             </span>
           </button>
         ))}
-        {/* Left overs tab */}
         <button
           onClick={() => setActiveIdx(LEFTOVERS_IDX)}
           className="flex items-center px-5 text-xs whitespace-nowrap cursor-pointer transition-colors"
@@ -246,7 +230,7 @@ export function ContainerVisualizer({ containers, unfittedPackages = [] }: Props
         </div>
       )}
 
-      {/* 3D viewport — only when a container tab is active */}
+      {/* 3D viewport */}
       {!isLeftovers && container && (
         <>
           <div className="relative" style={{ height: 480, borderBottom: '1px solid #e2e8f0' }}>
@@ -270,12 +254,8 @@ export function ContainerVisualizer({ containers, unfittedPackages = [] }: Props
               {container.width} × {container.height} × {container.depth} cm
               <br />
               Packages: {container.placedPackages.length}
-              {container.cost != null && (
-                <><br />Cost: ${container.cost.toLocaleString('pl-PL')}</>
-              )}
-              {container.totalProfitMargin != null && (
-                <><br />Net margin: ${container.totalProfitMargin.toLocaleString('pl-PL')}</>
-              )}
+              {container.cost != null && <><br />Cost: ${container.cost.toLocaleString('pl-PL')}</>}
+              {container.totalProfitMargin != null && <><br />Net margin: ${container.totalProfitMargin.toLocaleString('pl-PL')}</>}
             </div>
 
             {/* Legend */}
@@ -338,7 +318,7 @@ export function ContainerVisualizer({ containers, unfittedPackages = [] }: Props
               </div>
             )}
           </div>
-          {/* Packages table */}
+
           <PackagesTable packages={container.placedPackages} typeIndex={typeIndex} />
         </>
       )}
@@ -385,10 +365,7 @@ function PackagesTable({ packages, typeIndex }: { packages: PlacedPackage[]; typ
         </thead>
         <tbody>
           {rows.map((r, i) => (
-            <tr
-              key={i}
-              style={{ borderBottom: '1px solid #f1f5f9', color: '#374151' }}
-            >
+            <tr key={i} style={{ borderBottom: '1px solid #f1f5f9', color: '#374151' }}>
               <td className="py-2 pr-4">
                 <div className="flex items-center gap-2">
                   <div

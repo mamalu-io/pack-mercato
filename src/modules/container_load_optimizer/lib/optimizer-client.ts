@@ -1,6 +1,8 @@
 import type { AnalysisInput } from '../data/validators'
 
-const OPTIMIZER_BASE_URL = 'https://hackaton-container-optimizer-249eea7962bb.herokuapp.com'
+const OPTIMIZER_BASE_URL =
+  process.env.OPTIMIZER_BASE_URL ??
+  'https://hackaton-container-optimizer-249eea7962bb.herokuapp.com'
 
 export type ExternalJobStatus = 'RUNNING' | 'DONE'
 
@@ -22,10 +24,6 @@ export async function packRequest(input: AnalysisInput): Promise<ExternalJobResp
   return response.json() as Promise<ExternalJobResponse>
 }
 
-/**
- * Returns null when the job is no longer found (404) — caller should treat that
- * as the job being done and fall back to the last known response.
- */
 export async function pollJob(jobId: string): Promise<ExternalJobResponse> {
   const response = await fetch(`${OPTIMIZER_BASE_URL}/pack/${encodeURIComponent(jobId)}`)
   if (!response.ok) {

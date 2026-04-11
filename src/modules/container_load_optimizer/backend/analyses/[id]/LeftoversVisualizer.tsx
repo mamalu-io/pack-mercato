@@ -1,6 +1,6 @@
 'use client'
 import * as React from 'react'
-import { getPackageTypeColor } from '../../../lib/payload-types'
+import { getPackageTypeColor } from '../../../lib/package-visualization'
 
 export type UnfittedPackage = {
   type: string

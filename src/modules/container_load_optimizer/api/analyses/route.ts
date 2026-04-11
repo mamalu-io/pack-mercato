@@ -1,38 +1,21 @@
 import { getAuthFromCookies } from '@open-mercato/shared/lib/auth/server'
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
 import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi'
+import type { EntityManager } from '@mikro-orm/core'
 import { z } from 'zod'
 import { ContainerLoadAnalysis } from '../../data/entities'
 import { createAnalysisSchema } from '../../data/validators'
+import { json, serializeRow, buildTenantWhere, CONTAINER_LOAD_TAG } from '../_utils/helpers'
 
 export const metadata = {
-  GET: { requireAuth: true, requireFeatures: ['container_load_optimizer.analyses.view'] },
+  GET:  { requireAuth: true, requireFeatures: ['container_load_optimizer.analyses.view'] },
   POST: { requireAuth: true, requireFeatures: ['container_load_optimizer.analyses.manage'] },
 }
 
 const listQuerySchema = z.object({
-  page: z.coerce.number().min(1).default(1),
+  page:     z.coerce.number().min(1).default(1),
   pageSize: z.coerce.number().min(1).max(100).default(25),
 }).passthrough()
-
-function json(body: unknown, status = 200) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { 'content-type': 'application/json' },
-  })
-}
-
-function serialize(row: ContainerLoadAnalysis) {
-  return {
-    id: row.id,
-    name: row.name,
-    status: row.status,
-    externalJobId: row.externalJobId ?? null,
-    errorMessage: row.errorMessage ?? null,
-    createdAt: row.createdAt?.toISOString?.() ?? null,
-    updatedAt: row.updatedAt?.toISOString?.() ?? null,
-  }
-}
 
 export async function GET(request: Request) {
   const auth = await getAuthFromCookies()
@@ -44,12 +27,9 @@ export async function GET(request: Request) {
   const { page, pageSize } = parsed.data
 
   const { resolve } = await createRequestContainer()
-  const em = resolve('em') as any
+  const em = resolve('em') as EntityManager
 
-  const where: Record<string, unknown> = { deletedAt: null }
-  if (auth.tenantId) where.tenantId = auth.tenantId
-  if (auth.orgId) where.organizationId = auth.orgId
-
+  const where = buildTenantWhere(auth)
   const [rows, total] = await em.findAndCount(ContainerLoadAnalysis, where, {
     orderBy: { createdAt: 'desc' },
     limit: pageSize,
@@ -57,7 +37,7 @@ export async function GET(request: Request) {
   })
 
   return json({
-    items: rows.map(serialize),
+    items: rows.map(serializeRow),
     total,
     page,
     pageSize,
@@ -82,7 +62,7 @@ export async function POST(request: Request) {
   }
 
   const { resolve } = await createRequestContainer()
-  const em = resolve('em') as any
+  const em = resolve('em') as EntityManager
 
   const row = em.create(ContainerLoadAnalysis, {
     name: parsed.data.name,
@@ -93,23 +73,21 @@ export async function POST(request: Request) {
   })
   await em.persistAndFlush(row)
 
-  return json(serialize(row), 201)
+  return json(serializeRow(row), 201)
 }
 
-const containerLoadTag = 'Container Load Optimizer'
-
 export const openApi: OpenApiRouteDoc = {
-  tag: containerLoadTag,
+  tag: CONTAINER_LOAD_TAG,
   summary: 'Container load analyses',
   methods: {
     GET: {
       summary: 'List container load analyses',
-      tags: [containerLoadTag],
+      tags: [CONTAINER_LOAD_TAG],
       responses: [{ status: 200, description: 'Paged list of analyses' }],
     },
     POST: {
       summary: 'Create a container load analysis',
-      tags: [containerLoadTag],
+      tags: [CONTAINER_LOAD_TAG],
       responses: [{ status: 201, description: 'Analysis created' }],
     },
   },
