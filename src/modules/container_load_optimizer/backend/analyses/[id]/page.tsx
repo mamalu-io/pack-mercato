@@ -40,9 +40,20 @@ type ContainerPlan = {
   totalProfitMargin?: number
 }
 
+type UnfittedPackage = {
+  type: string
+  width: number
+  height: number
+  depth: number
+  weight: number
+  profitPerUnit: number
+  quantity: number
+}
+
 type DetailedPlan = {
   containers: ContainerPlan[]
   totalCost?: number
+  unfittedPackages?: UnfittedPackage[]
 }
 
 type InputContainer = {
@@ -121,13 +132,13 @@ function NetMarginChart({ containers }: { containers: ContainerPlan[] }) {
           />
           <YAxis
             tick={{ fontSize: 11, fontFamily: 'monospace', fill: '#64748b' }}
-            tickFormatter={(v) => `$${(v as number).toLocaleString()}`}
+            tickFormatter={(v) => `$${(v as number).toLocaleString('en-US')}`}
             tickLine={false}
             axisLine={false}
             domain={yDomain}
           />
           <Tooltip
-            formatter={(value: number) => [`$${value.toLocaleString()}`, 'Net margin']}
+            formatter={(value: number) => [`$${value.toLocaleString('en-US')}`, 'Net margin']}
             contentStyle={{
               fontSize: 12,
               fontFamily: 'monospace',
@@ -169,11 +180,11 @@ function SummaryTab({ analysis }: { analysis: AnalysisDetail }) {
         />
         <StatCard
           label="Total net margin"
-          value={`$${totalNetMargin.toLocaleString()}`}
+          value={`$${totalNetMargin.toLocaleString('en-US')}`}
         />
         <StatCard
           label="Total container cost"
-          value={`$${totalCost.toLocaleString()}`}
+          value={`$${totalCost.toLocaleString('en-US')}`}
         />
       </div>
 
@@ -300,7 +311,10 @@ export default function AnalysisDetailPage({ params }: { params: { id: string } 
             {activeTab === 'summary' && <SummaryTab analysis={data} />}
 
             {activeTab === 'visualizer' && data.result?.detailedPlan?.containers && data.result.detailedPlan.containers.length > 0 && (
-              <ContainerVisualizer containers={data.result.detailedPlan.containers} />
+              <ContainerVisualizer
+                containers={data.result.detailedPlan.containers}
+                unfittedPackages={data.result.detailedPlan.unfittedPackages ?? []}
+              />
             )}
 
             {activeTab === 'visualizer' && (!data.result?.detailedPlan?.containers || data.result.detailedPlan.containers.length === 0) && (

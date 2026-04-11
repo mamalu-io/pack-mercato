@@ -98,7 +98,7 @@ export default function ContainerLoadAnalysesPage() {
       meta: { priority: 3 },
       cell: ({ getValue }) => {
         const val = getValue() as string | null
-        return val ? new Date(val).toLocaleString() : '—'
+        return val ? new Date(val).toLocaleString('en-GB') : '—'
       },
     },
   ], [])

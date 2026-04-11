@@ -67,7 +67,7 @@ const CLO_INBOUND_PAYLOAD_DIMENSIONS: Record<string, { width: number; height: nu
 
 const HARDCODED_CONTAINERS = [
   {
-    id: 'ISO_20ST',
+    type: 'ISO_20ST',
     width: 589,
     height: 239,
     depth: 235,
@@ -75,7 +75,7 @@ const HARDCODED_CONTAINERS = [
     cost: 2200.0,
   },
   {
-    id: 'ISO_40ST',
+    type: 'ISO_40ST',
     width: 1203,
     height: 239,
     depth: 235,
@@ -83,7 +83,7 @@ const HARDCODED_CONTAINERS = [
     cost: 3200.0,
   },
   {
-    id: 'ISO_40HQ',
+    type: 'ISO_40HQ',
     width: 1200,
     height: 270,
     depth: 234,
@@ -91,7 +91,7 @@ const HARDCODED_CONTAINERS = [
     cost: 3800.0,
   },
   {
-    id: 'ISO_45HQ',
+    type: 'ISO_45HQ',
     width: 1351,
     height: 270,
     depth: 235,
@@ -319,7 +319,7 @@ function ProductSection({
 
 type SelectedContainer = {
   key: string
-  containerId: string
+  containerType: string
 }
 
 export default function NewContainerLoadAnalysisPage() {
@@ -333,7 +333,7 @@ export default function NewContainerLoadAnalysisPage() {
   function addContainer() {
     setSelectedContainers((prev) => [
       ...prev,
-      { key: crypto.randomUUID(), containerId: HARDCODED_CONTAINERS[0].id },
+      { key: crypto.randomUUID(), containerType: HARDCODED_CONTAINERS[0].type },
     ])
   }
 
@@ -341,9 +341,9 @@ export default function NewContainerLoadAnalysisPage() {
     setSelectedContainers((prev) => prev.filter((c) => c.key !== key))
   }
 
-  function updateContainer(key: string, containerId: string) {
+  function updateContainer(key: string, containerType: string) {
     setSelectedContainers((prev) =>
-      prev.map((c) => (c.key === key ? { ...c, containerId } : c)),
+      prev.map((c) => (c.key === key ? { ...c, containerType } : c)),
     )
   }
 
@@ -428,7 +428,7 @@ export default function NewContainerLoadAnalysisPage() {
           method: 'POST',
           body: JSON.stringify({
             name: analysisName.trim(),
-            input: { packages, containers: selectedContainers.map((sc) => HARDCODED_CONTAINERS.find((c) => c.id === sc.containerId)!) },
+            input: { packages, containers: selectedContainers.map((sc) => ({ id: sc.key, ...HARDCODED_CONTAINERS.find((c) => c.type === sc.containerType)! })) },
           }),
         },
       )
@@ -453,7 +453,7 @@ export default function NewContainerLoadAnalysisPage() {
 
   const submitButton = (
     <Button onClick={handleSubmit} disabled={!canSubmit}>
-      Uruchom analize
+      Submit analysis
     </Button>
   )
 
@@ -523,12 +523,12 @@ export default function NewContainerLoadAnalysisPage() {
                 {selectedContainers.map((sc) => (
                   <div key={sc.key} className="flex items-center gap-2">
                     <select
-                      value={sc.containerId}
+                      value={sc.containerType}
                       onChange={(e) => updateContainer(sc.key, e.target.value)}
                       className="h-9 rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus:outline-none focus:ring-1 focus:ring-ring flex-1"
                     >
                       {HARDCODED_CONTAINERS.map((c) => (
-                        <option key={c.id} value={c.id}>{c.id}</option>
+                        <option key={c.type} value={c.type}>{c.type}</option>
                       ))}
                     </select>
                     <Button

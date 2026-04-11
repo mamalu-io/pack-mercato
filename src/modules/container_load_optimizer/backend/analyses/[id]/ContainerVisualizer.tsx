@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 // @ts-ignore – type defs included in @types/three but path may vary
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
+import { LeftoversVisualizer, type UnfittedPackage } from './LeftoversVisualizer'
 
 type PlacedPackage = {
   type: string
@@ -29,6 +30,7 @@ type Container = {
 
 type Props = {
   containers: Container[]
+  unfittedPackages?: UnfittedPackage[]
 }
 
 const PALETTE = [
@@ -89,8 +91,11 @@ function buildScene(container: Container, typeIndex: Map<string, number>): THREE
   return scene
 }
 
-export function ContainerVisualizer({ containers }: Props) {
+const LEFTOVERS_IDX = -1
+
+export function ContainerVisualizer({ containers, unfittedPackages = [] }: Props) {
   const mountRef = useRef<HTMLDivElement>(null)
+  // activeIdx: 0..n-1 = container tabs, LEFTOVERS_IDX = left overs tab
   const [activeIdx, setActiveIdx] = useState(0)
   const [tooltip, setTooltip] = useState<{ x: number; y: number; pkg: PlacedPackage } | null>(null)
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null)
@@ -102,7 +107,8 @@ export function ContainerVisualizer({ containers }: Props) {
     for (const p of c.placedPackages) getTypeColor(p.type, typeIndex)
   }
 
-  const container = containers[activeIdx]
+  const isLeftovers = activeIdx === LEFTOVERS_IDX
+  const container = isLeftovers ? null : containers[activeIdx]
 
   useEffect(() => {
     const el = mountRef.current
@@ -185,131 +191,163 @@ export function ContainerVisualizer({ containers }: Props) {
     }
   }, [activeIdx, container])
 
-  if (!container) return null
-
-  // Unique package types for legend
-  const types = Array.from(new Set(container.placedPackages.map((p) => p.type)))
+  // Unique package types for legend (only relevant when a container tab is active)
+  const types = container
+    ? Array.from(new Set(container.placedPackages.map((p) => p.type)))
+    : []
 
   return (
     <div className="rounded-xl overflow-hidden border border-gray-200 bg-white">
-      {/* Tab bar */}
-      {containers.length > 1 && (
-        <div
-          className="flex items-stretch overflow-x-auto border-b border-gray-200"
-          style={{ height: 42, background: '#f8fafc' }}
+      {/* Tab bar — always visible */}
+      <div
+        className="flex items-stretch overflow-x-auto border-b border-gray-200"
+        style={{ height: 42, background: '#f8fafc' }}
+      >
+        {containers.map((c, i) => (
+          <button
+            key={i}
+            onClick={() => setActiveIdx(i)}
+            className="flex items-center px-5 text-xs whitespace-nowrap cursor-pointer transition-colors"
+            style={{
+              borderRight: '1px solid #e2e8f0',
+              borderBottom: activeIdx === i ? '2px solid #3a7fd5' : '2px solid transparent',
+              color: activeIdx === i ? '#1d4ed8' : '#64748b',
+              background: activeIdx === i ? '#eff6ff' : 'transparent',
+              fontFamily: 'monospace',
+            }}
+          >
+            <span style={{ color: activeIdx === i ? '#3a7fd5' : '#94a3b8', marginRight: 7, fontSize: 10 }}>{i + 1}</span>
+            {c.containerId}
+          </button>
+        ))}
+        {/* Left overs tab */}
+        <button
+          onClick={() => setActiveIdx(LEFTOVERS_IDX)}
+          className="flex items-center px-5 text-xs whitespace-nowrap cursor-pointer transition-colors"
+          style={{
+            borderRight: '1px solid #e2e8f0',
+            borderBottom: isLeftovers ? '2px solid #e05252' : '2px solid transparent',
+            color: isLeftovers ? '#b91c1c' : '#64748b',
+            background: isLeftovers ? '#fff1f2' : 'transparent',
+            fontFamily: 'monospace',
+          }}
         >
-          {containers.map((c, i) => (
-            <button
-              key={i}
-              onClick={() => setActiveIdx(i)}
-              className="flex items-center px-5 text-xs whitespace-nowrap cursor-pointer transition-colors"
-              style={{
-                borderRight: '1px solid #e2e8f0',
-                borderBottom: activeIdx === i ? '2px solid #3a7fd5' : '2px solid transparent',
-                color: activeIdx === i ? '#1d4ed8' : '#64748b',
-                background: activeIdx === i ? '#eff6ff' : 'transparent',
-                fontFamily: 'monospace',
-              }}
+          <span style={{ marginRight: 6, fontSize: 11 }}>⚠</span>
+          Left overs
+          {unfittedPackages.length > 0 && (
+            <span
+              className="ml-2 inline-flex items-center justify-center rounded-full text-white text-xs font-bold"
+              style={{ background: '#e05252', minWidth: 18, height: 18, fontSize: 10, padding: '0 5px' }}
             >
-              <span style={{ color: activeIdx === i ? '#3a7fd5' : '#94a3b8', marginRight: 7, fontSize: 10 }}>{i + 1}</span>
-              {c.containerId}
-            </button>
-          ))}
+              {unfittedPackages.reduce((s, p) => s + p.quantity, 0)}
+            </span>
+          )}
+        </button>
+      </div>
+
+      {/* Left overs content */}
+      {isLeftovers && (
+        <div className="p-4">
+          <LeftoversVisualizer packages={unfittedPackages} />
         </div>
       )}
 
-      {/* 3D viewport */}
-      <div className="relative" style={{ height: 480, borderBottom: '1px solid #e2e8f0' }}>
-        <div ref={mountRef} className="w-full h-full" />
+      {/* 3D viewport — only when a container tab is active */}
+      {!isLeftovers && container && (
+        <>
+          <div className="relative" style={{ height: 480, borderBottom: '1px solid #e2e8f0' }}>
+            <div ref={mountRef} className="w-full h-full" />
 
-        {/* Info overlay */}
-        <div
-          className="absolute top-3 left-3 text-xs leading-relaxed pointer-events-none"
-          style={{
-            background: 'rgba(255,255,255,0.92)',
-            padding: '11px 14px',
-            borderRadius: 8,
-            border: '1px solid #e2e8f0',
-            color: '#374151',
-            fontFamily: 'monospace',
-            boxShadow: '0 1px 4px rgba(0,0,0,0.08)',
-          }}
-        >
-          <strong style={{ color: '#1d4ed8', fontSize: 13 }}>{container.containerId}</strong>
-          <br />
-          {container.width} × {container.height} × {container.depth} cm
-          <br />
-          Packages: {container.placedPackages.length}
-          {container.cost != null && (
-            <><br />Cost: ${container.cost.toLocaleString()}</>
-          )}
-          {container.totalProfitMargin != null && (
-            <><br />Net margin: ${container.totalProfitMargin.toLocaleString()}</>
-          )}
-        </div>
-
-        {/* Legend */}
-        <div
-          className="absolute top-3 right-3 text-xs"
-          style={{
-            background: 'rgba(255,255,255,0.92)',
-            padding: '11px 14px',
-            borderRadius: 8,
-            border: '1px solid #e2e8f0',
-            color: '#374151',
-            fontFamily: 'monospace',
-            minWidth: 160,
-            boxShadow: '0 1px 4px rgba(0,0,0,0.08)',
-          }}
-        >
-          <strong style={{ color: '#1d4ed8', fontSize: 13, display: 'block', marginBottom: 7 }}>
-            Package Types
-          </strong>
-          {types.map((t) => (
-            <div key={t} className="flex items-center gap-2 mb-1">
-              <div
-                style={{
-                  width: 13,
-                  height: 13,
-                  borderRadius: 3,
-                  background: getTypeColor(t, typeIndex),
-                  border: '1px solid rgba(0,0,0,0.12)',
-                  flexShrink: 0,
-                }}
-              />
-              <span style={{ fontSize: 11 }}>{t}</span>
+            {/* Info overlay */}
+            <div
+              className="absolute top-3 left-3 text-xs leading-relaxed pointer-events-none"
+              style={{
+                background: 'rgba(255,255,255,0.92)',
+                padding: '11px 14px',
+                borderRadius: 8,
+                border: '1px solid #e2e8f0',
+                color: '#374151',
+                fontFamily: 'monospace',
+                boxShadow: '0 1px 4px rgba(0,0,0,0.08)',
+              }}
+            >
+              <strong style={{ color: '#1d4ed8', fontSize: 13 }}>{container.containerId}</strong>
+              <br />
+              {container.width} × {container.height} × {container.depth} cm
+              <br />
+              Packages: {container.placedPackages.length}
+              {container.cost != null && (
+                <><br />Cost: ${container.cost.toLocaleString('en-US')}</>
+              )}
+              {container.totalProfitMargin != null && (
+                <><br />Net margin: ${container.totalProfitMargin.toLocaleString('en-US')}</>
+              )}
             </div>
-          ))}
-        </div>
 
-        {/* Tooltip */}
-        {tooltip && (
-          <div
-            className="absolute pointer-events-none text-xs leading-relaxed"
-            style={{
-              left: tooltip.x + 12,
-              top: tooltip.y + 12,
-              background: 'rgba(255,255,255,0.95)',
-              color: '#1e293b',
-              padding: '7px 10px',
-              borderRadius: 6,
-              border: '1px solid #e2e8f0',
-              fontFamily: 'monospace',
-              boxShadow: '0 2px 8px rgba(0,0,0,0.12)',
-            }}
-          >
-            <strong style={{ color: '#1d4ed8' }}>{tooltip.pkg.type}</strong>
-            <br />
-            {tooltip.pkg.width} × {tooltip.pkg.height} × {tooltip.pkg.depth} cm
-            <br />
-            Pos: ({tooltip.pkg.x}, {tooltip.pkg.y}, {tooltip.pkg.z})
-            <br />
-            Profit/unit: ${tooltip.pkg.profitPerUnit}
+            {/* Legend */}
+            <div
+              className="absolute top-3 right-3 text-xs"
+              style={{
+                background: 'rgba(255,255,255,0.92)',
+                padding: '11px 14px',
+                borderRadius: 8,
+                border: '1px solid #e2e8f0',
+                color: '#374151',
+                fontFamily: 'monospace',
+                minWidth: 160,
+                boxShadow: '0 1px 4px rgba(0,0,0,0.08)',
+              }}
+            >
+              <strong style={{ color: '#1d4ed8', fontSize: 13, display: 'block', marginBottom: 7 }}>
+                Package Types
+              </strong>
+              {types.map((t) => (
+                <div key={t} className="flex items-center gap-2 mb-1">
+                  <div
+                    style={{
+                      width: 13,
+                      height: 13,
+                      borderRadius: 3,
+                      background: getTypeColor(t, typeIndex),
+                      border: '1px solid rgba(0,0,0,0.12)',
+                      flexShrink: 0,
+                    }}
+                  />
+                  <span style={{ fontSize: 11 }}>{t}</span>
+                </div>
+              ))}
+            </div>
+
+            {/* Tooltip */}
+            {tooltip && (
+              <div
+                className="absolute pointer-events-none text-xs leading-relaxed"
+                style={{
+                  left: tooltip.x + 12,
+                  top: tooltip.y + 12,
+                  background: 'rgba(255,255,255,0.95)',
+                  color: '#1e293b',
+                  padding: '7px 10px',
+                  borderRadius: 6,
+                  border: '1px solid #e2e8f0',
+                  fontFamily: 'monospace',
+                  boxShadow: '0 2px 8px rgba(0,0,0,0.12)',
+                }}
+              >
+                <strong style={{ color: '#1d4ed8' }}>{tooltip.pkg.type}</strong>
+                <br />
+                {tooltip.pkg.width} × {tooltip.pkg.height} × {tooltip.pkg.depth} cm
+                <br />
+                Pos: ({tooltip.pkg.x}, {tooltip.pkg.y}, {tooltip.pkg.z})
+                <br />
+                Profit/unit: ${tooltip.pkg.profitPerUnit}
+              </div>
+            )}
           </div>
-        )}
-      </div>
-      {/* Packages table */}
-      <PackagesTable packages={container.placedPackages} typeIndex={typeIndex} />
+          {/* Packages table */}
+          <PackagesTable packages={container.placedPackages} typeIndex={typeIndex} />
+        </>
+      )}
     </div>
   )
 }
@@ -374,9 +412,9 @@ function PackagesTable({ packages, typeIndex }: { packages: PlacedPackage[]; typ
               </td>
               <td className="py-2 pr-4 text-right">{r.count}</td>
               <td className="py-2 pr-4 text-right">{r.width} × {r.height} × {r.depth}</td>
-              <td className="py-2 pr-4 text-right">${r.profitPerUnit.toLocaleString()}</td>
+              <td className="py-2 pr-4 text-right">${r.profitPerUnit.toLocaleString('en-US')}</td>
               <td className="py-2 text-right font-semibold" style={{ color: '#1d4ed8' }}>
-                ${r.totalProfit.toLocaleString()}
+                ${r.totalProfit.toLocaleString('en-US')}
               </td>
             </tr>
           ))}
@@ -388,7 +426,7 @@ function PackagesTable({ packages, typeIndex }: { packages: PlacedPackage[]; typ
             <td className="pt-2 pr-4" />
             <td className="pt-2 pr-4" />
             <td className="pt-2 text-right font-semibold" style={{ color: '#1d4ed8' }}>
-              ${totalProfit.toLocaleString()}
+              ${totalProfit.toLocaleString('en-US')}
             </td>
           </tr>
         </tfoot>
