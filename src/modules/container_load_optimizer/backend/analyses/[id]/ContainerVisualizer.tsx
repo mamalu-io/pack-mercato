@@ -219,7 +219,7 @@ export function ContainerVisualizer({ containers }: Props) {
       )}
 
       {/* 3D viewport */}
-      <div className="relative" style={{ height: 480 }}>
+      <div className="relative" style={{ height: 480, borderBottom: '1px solid #e2e8f0' }}>
         <div ref={mountRef} className="w-full h-full" />
 
         {/* Info overlay */}
@@ -308,6 +308,91 @@ export function ContainerVisualizer({ containers }: Props) {
           </div>
         )}
       </div>
+      {/* Packages table */}
+      <PackagesTable packages={container.placedPackages} typeIndex={typeIndex} />
+    </div>
+  )
+}
+
+function PackagesTable({ packages, typeIndex }: { packages: PlacedPackage[]; typeIndex: Map<string, number> }) {
+  type Row = PlacedPackage & { count: number; totalProfit: number }
+  const rows = React.useMemo<Row[]>(() => {
+    const map = new Map<string, Row>()
+    for (const pkg of packages) {
+      const key = `${pkg.type}__${pkg.width}x${pkg.height}x${pkg.depth}__${pkg.profitPerUnit}`
+      if (map.has(key)) {
+        const r = map.get(key)!
+        r.count += 1
+        r.totalProfit += pkg.profitPerUnit
+      } else {
+        map.set(key, { ...pkg, count: 1, totalProfit: pkg.profitPerUnit })
+      }
+    }
+    return Array.from(map.values()).sort((a, b) => b.totalProfit - a.totalProfit)
+  }, [packages])
+
+  if (rows.length === 0) return null
+
+  const totalCount = rows.reduce((s, r) => s + r.count, 0)
+  const totalProfit = rows.reduce((s, r) => s + r.totalProfit, 0)
+
+  return (
+    <div className="px-5 py-4">
+      <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-3">
+        Packed packages — {totalCount} pcs
+      </p>
+      <table className="w-full text-xs" style={{ fontFamily: 'monospace', borderCollapse: 'collapse' }}>
+        <thead>
+          <tr style={{ borderBottom: '1px solid #e2e8f0', color: '#94a3b8' }}>
+            <th className="text-left pb-2 pr-4 font-medium">Type</th>
+            <th className="text-right pb-2 pr-4 font-medium">Qty</th>
+            <th className="text-right pb-2 pr-4 font-medium">W × H × D (cm)</th>
+            <th className="text-right pb-2 pr-4 font-medium">Profit / unit</th>
+            <th className="text-right pb-2 font-medium">Total profit</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r, i) => (
+            <tr
+              key={i}
+              style={{ borderBottom: '1px solid #f1f5f9', color: '#374151' }}
+            >
+              <td className="py-2 pr-4">
+                <div className="flex items-center gap-2">
+                  <div
+                    style={{
+                      width: 11,
+                      height: 11,
+                      borderRadius: 2,
+                      background: getTypeColor(r.type, typeIndex),
+                      border: '1px solid rgba(0,0,0,0.12)',
+                      flexShrink: 0,
+                    }}
+                  />
+                  {r.type}
+                </div>
+              </td>
+              <td className="py-2 pr-4 text-right">{r.count}</td>
+              <td className="py-2 pr-4 text-right">{r.width} × {r.height} × {r.depth}</td>
+              <td className="py-2 pr-4 text-right">${r.profitPerUnit.toLocaleString()}</td>
+              <td className="py-2 text-right font-semibold" style={{ color: '#1d4ed8' }}>
+                ${r.totalProfit.toLocaleString()}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+        <tfoot>
+          <tr style={{ borderTop: '2px solid #e2e8f0', color: '#374151' }}>
+            <td className="pt-2 pr-4 font-semibold">Total</td>
+            <td className="pt-2 pr-4 text-right font-semibold">{totalCount}</td>
+            <td className="pt-2 pr-4" />
+            <td className="pt-2 pr-4" />
+            <td className="pt-2 text-right font-semibold" style={{ color: '#1d4ed8' }}>
+              ${totalProfit.toLocaleString()}
+            </td>
+          </tr>
+        </tfoot>
+      </table>
     </div>
   )
 }

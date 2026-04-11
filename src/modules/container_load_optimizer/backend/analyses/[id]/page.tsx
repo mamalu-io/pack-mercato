@@ -6,6 +6,17 @@ import { ErrorMessage } from '@open-mercato/ui/backend/detail'
 import { EnumBadge, type EnumBadgeMap } from '@open-mercato/ui/backend/ValueIcons'
 import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
 import { ContainerVisualizer } from './ContainerVisualizer'
+import {
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
+  Cell,
+  ReferenceLine,
+} from 'recharts'
 
 type PlacedPackage = {
   type: string
@@ -34,11 +45,25 @@ type DetailedPlan = {
   totalCost?: number
 }
 
+type InputContainer = {
+  id: string
+  width: number
+  height: number
+  depth: number
+  maxWeight: number
+  cost: number
+}
+
+type AnalysisInput = {
+  packages: unknown[]
+  containers: InputContainer[]
+}
+
 type AnalysisDetail = {
   id: string
   name: string
   status: 'draft' | 'running' | 'done' | 'failed'
-  input: unknown
+  input: AnalysisInput | null
   result: { detailedPlan?: DetailedPlan } | null
   externalJobId: string | null
   errorMessage: string | null
@@ -53,8 +78,120 @@ const STATUS_MAP: EnumBadgeMap = {
   failed: { label: 'Failed', className: 'border-red-200 text-red-700 bg-red-50' },
 }
 
+type Tab = 'summary' | 'visualizer'
+
+function StatCard({ label, value, sub }: { label: string; value: string | number; sub?: string }) {
+  return (
+    <div className="flex flex-col gap-1 p-5 rounded-xl border border-gray-200 bg-white min-w-44">
+      <span className="text-xs text-gray-500 font-medium uppercase tracking-wide">{label}</span>
+      <span className="text-3xl font-bold text-gray-900">{value}</span>
+      {sub && <span className="text-xs text-gray-400">{sub}</span>}
+    </div>
+  )
+}
+
+function NetMarginChart({ containers }: { containers: ContainerPlan[] }) {
+  const data = containers.map((c, i) => ({
+    label: `#${i + 1} ${c.containerId}`,
+    margin: c.totalProfitMargin ?? 0,
+  }))
+
+  const max = Math.max(...data.map((d) => Math.abs(d.margin)), 1)
+  const yDomain: [number, number] = [
+    Math.min(0, ...data.map((d) => d.margin)) - max * 0.1,
+    Math.max(0, ...data.map((d) => d.margin)) + max * 0.1,
+  ]
+
+  return (
+    <div className="p-5 rounded-xl border border-gray-200 bg-white">
+      <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-4">
+        Net margin per container
+      </p>
+      <ResponsiveContainer width="100%" height={300}>
+        <BarChart data={data} margin={{ top: 8, right: 16, left: 16, bottom: 32 }}>
+          <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
+          <XAxis
+            dataKey="label"
+            tick={{ fontSize: 11, fontFamily: 'monospace', fill: '#64748b' }}
+            angle={-30}
+            textAnchor="end"
+            interval={0}
+            tickLine={false}
+            axisLine={{ stroke: '#e2e8f0' }}
+          />
+          <YAxis
+            tick={{ fontSize: 11, fontFamily: 'monospace', fill: '#64748b' }}
+            tickFormatter={(v) => `$${(v as number).toLocaleString()}`}
+            tickLine={false}
+            axisLine={false}
+            domain={yDomain}
+          />
+          <Tooltip
+            formatter={(value: number) => [`$${value.toLocaleString()}`, 'Net margin']}
+            contentStyle={{
+              fontSize: 12,
+              fontFamily: 'monospace',
+              border: '1px solid #e2e8f0',
+              borderRadius: 8,
+            }}
+          />
+          <ReferenceLine y={0} stroke="#e2e8f0" strokeWidth={1} />
+          <Bar dataKey="margin" radius={[4, 4, 0, 0]}>
+            {data.map((d, i) => (
+              <Cell key={i} fill={d.margin >= 0 ? '#3a7fd5' : '#e05252'} />
+            ))}
+          </Bar>
+        </BarChart>
+      </ResponsiveContainer>
+    </div>
+  )
+}
+
+function SummaryTab({ analysis }: { analysis: AnalysisDetail }) {
+  const filledContainers = analysis.result?.detailedPlan?.containers ?? []
+  const submittedContainers = analysis.input?.containers ?? []
+  const totalNetMargin = filledContainers.reduce((sum, c) => sum + (c.totalProfitMargin ?? 0), 0)
+  const totalCost = analysis.result?.detailedPlan?.totalCost
+    ?? filledContainers.reduce((sum, c) => sum + (c.cost ?? 0), 0)
+
+  return (
+    <div className="flex flex-col gap-6">
+      {/* KPI cards */}
+      <div className="flex flex-wrap gap-4">
+        <StatCard
+          label="Containers filled"
+          value={filledContainers.length}
+          sub={`of ${submittedContainers.length} submitted`}
+        />
+        <StatCard
+          label="Containers submitted"
+          value={submittedContainers.length}
+        />
+        <StatCard
+          label="Total net margin"
+          value={`$${totalNetMargin.toLocaleString()}`}
+        />
+        <StatCard
+          label="Total container cost"
+          value={`$${totalCost.toLocaleString()}`}
+        />
+      </div>
+
+      {/* Bar chart */}
+      {filledContainers.length > 0 && (
+        <NetMarginChart containers={filledContainers} />
+      )}
+
+      {filledContainers.length === 0 && (
+        <p className="text-sm text-gray-400">No containers were filled in this analysis.</p>
+      )}
+    </div>
+  )
+}
+
 export default function AnalysisDetailPage({ params }: { params: { id: string } }) {
   const id = params.id
+  const [activeTab, setActiveTab] = React.useState<Tab>('summary')
 
   const { data, isLoading, isError } = useQuery<AnalysisDetail>({
     queryKey: ['clo', 'analyses', id],
@@ -64,6 +201,11 @@ export default function AnalysisDetailPage({ params }: { params: { id: string } 
       ).then((res) => res.result!),
     enabled: !!id,
   })
+
+  const tabs: { id: Tab; label: string }[] = [
+    { id: 'summary', label: 'Summary' },
+    { id: 'visualizer', label: 'Visualizer' },
+  ]
 
   return (
     <Page>
@@ -134,9 +276,35 @@ export default function AnalysisDetailPage({ params }: { params: { id: string } 
         )}
         {data && (
           <div className="flex flex-col gap-6">
-            {/* 3D Container Visualizer */}
-            {data.result?.detailedPlan?.containers && data.result.detailedPlan.containers.length > 0 && (
+            {/* Tab navigation */}
+            <div className="flex border-b border-gray-200">
+              {tabs.map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveTab(tab.id)}
+                  className="px-5 py-2.5 text-sm font-medium transition-colors"
+                  style={{
+                    borderBottom: activeTab === tab.id ? '2px solid #3a7fd5' : '2px solid transparent',
+                    color: activeTab === tab.id ? '#1d4ed8' : '#64748b',
+                    background: 'transparent',
+                    marginBottom: -1,
+                  }}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Tab content */}
+            {activeTab === 'summary' && <SummaryTab analysis={data} />}
+
+            {activeTab === 'visualizer' && data.result?.detailedPlan?.containers && data.result.detailedPlan.containers.length > 0 && (
               <ContainerVisualizer containers={data.result.detailedPlan.containers} />
+            )}
+
+            {activeTab === 'visualizer' && (!data.result?.detailedPlan?.containers || data.result.detailedPlan.containers.length === 0) && (
+              <p className="text-sm text-gray-400">No visualizer data available.</p>
             )}
           </div>
         )}

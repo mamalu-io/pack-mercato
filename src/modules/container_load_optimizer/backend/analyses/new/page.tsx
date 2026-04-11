@@ -67,12 +67,36 @@ const CLO_INBOUND_PAYLOAD_DIMENSIONS: Record<string, { width: number; height: nu
 
 const HARDCODED_CONTAINERS = [
   {
+    id: 'ISO_20ST',
+    width: 589,
+    height: 239,
+    depth: 235,
+    maxWeight: 28200,
+    cost: 2200.0,
+  },
+  {
+    id: 'ISO_40ST',
+    width: 1203,
+    height: 239,
+    depth: 235,
+    maxWeight: 26680,
+    cost: 3200.0,
+  },
+  {
     id: 'ISO_40HQ',
     width: 1200,
-    height: 234,
-    depth: 270,
+    height: 270,
+    depth: 234,
     maxWeight: 26500,
     cost: 3800.0,
+  },
+  {
+    id: 'ISO_45HQ',
+    width: 1351,
+    height: 270,
+    depth: 235,
+    maxWeight: 27700,
+    cost: 4200.0,
   },
 ]
 
@@ -293,12 +317,35 @@ function ProductSection({
   )
 }
 
+type SelectedContainer = {
+  key: string
+  containerId: string
+}
+
 export default function NewContainerLoadAnalysisPage() {
   const router = useRouter()
   const [analysisName, setAnalysisName] = React.useState('')
   const [selectedSupplier, setSelectedSupplier] = React.useState<string>('')
   const [analysisState, setAnalysisState] = React.useState<AnalysisState>({})
+  const [selectedContainers, setSelectedContainers] = React.useState<SelectedContainer[]>([])
   const [isSubmitting, setIsSubmitting] = React.useState(false)
+
+  function addContainer() {
+    setSelectedContainers((prev) => [
+      ...prev,
+      { key: crypto.randomUUID(), containerId: HARDCODED_CONTAINERS[0].id },
+    ])
+  }
+
+  function removeContainer(key: string) {
+    setSelectedContainers((prev) => prev.filter((c) => c.key !== key))
+  }
+
+  function updateContainer(key: string, containerId: string) {
+    setSelectedContainers((prev) =>
+      prev.map((c) => (c.key === key ? { ...c, containerId } : c)),
+    )
+  }
 
   const { data: productsData, isLoading, isError } = useQuery({
     queryKey: ['clo', 'products'],
@@ -337,7 +384,7 @@ export default function NewContainerLoadAnalysisPage() {
   }
 
   const activeConfigs = Object.values(analysisState).filter((c) => c.quantity > 0)
-  const canSubmit = analysisName.trim().length > 0 && activeConfigs.length > 0 && !isSubmitting
+  const canSubmit = analysisName.trim().length > 0 && activeConfigs.length > 0 && selectedContainers.length > 0 && !isSubmitting
 
   async function handleSubmit() {
     if (!canSubmit) return
@@ -381,7 +428,7 @@ export default function NewContainerLoadAnalysisPage() {
           method: 'POST',
           body: JSON.stringify({
             name: analysisName.trim(),
-            input: { packages, containers: HARDCODED_CONTAINERS },
+            input: { packages, containers: selectedContainers.map((sc) => HARDCODED_CONTAINERS.find((c) => c.id === sc.containerId)!) },
           }),
         },
       )
@@ -462,6 +509,41 @@ export default function NewContainerLoadAnalysisPage() {
               {activeConfigs.length} variant{activeConfigs.length !== 1 ? 's' : ''} selected
             </p>
           )}
+
+          {/* Containers */}
+          <div className="w-full border-t border-gray-200 pt-4 mt-2">
+            <div className="flex items-center justify-between mb-3">
+              <Label>Containers</Label>
+              <Button type="button" variant="outline" size="sm" onClick={addContainer}>
+                Dodaj kontener
+              </Button>
+            </div>
+            {selectedContainers.length > 0 && (
+              <div className="flex flex-col gap-2">
+                {selectedContainers.map((sc) => (
+                  <div key={sc.key} className="flex items-center gap-2">
+                    <select
+                      value={sc.containerId}
+                      onChange={(e) => updateContainer(sc.key, e.target.value)}
+                      className="h-9 rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus:outline-none focus:ring-1 focus:ring-ring flex-1"
+                    >
+                      {HARDCODED_CONTAINERS.map((c) => (
+                        <option key={c.id} value={c.id}>{c.id}</option>
+                      ))}
+                    </select>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => removeContainer(sc.key)}
+                    >
+                      Usuń kontener
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
 
         {/* Products list */}
