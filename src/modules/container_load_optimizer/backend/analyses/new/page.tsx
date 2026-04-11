@@ -115,6 +115,27 @@ function VariantRow({
     ? quantity * itemsQuantity
     : null
 
+  const { data: priceData } = useQuery({
+    queryKey: ['clo', 'variant-price', variant.id],
+    queryFn: () =>
+      apiCall<{ items: { unit_price_net: number | null; unit_price_gross: number | null }[] }>(
+        `/api/catalog/prices?variantId=${encodeURIComponent(variant.id)}&page=1&pageSize=1`,
+      ).then((res) => {
+        const first = res.result?.items?.[0]
+        const raw = first?.unit_price_net ?? first?.unit_price_gross ?? null
+        return raw != null ? Number(raw) : null
+      }),
+    staleTime: 60_000,
+  })
+  const unitPrice = priceData ?? null
+
+  const expectedMarginRaw = variant.metadata?.['clo-expected-margin']
+  const expectedMargin = expectedMarginRaw != null ? Number(expectedMarginRaw) : null
+  const profitPerUnit =
+    itemsQuantity != null && unitPrice != null && expectedMargin != null
+      ? (itemsQuantity * unitPrice) * 0.01 * expectedMargin
+      : null
+
   return (
     <div className={`flex border rounded-md ${isInvalid ? 'border-red-200 bg-red-50/60' : 'border-gray-100 bg-white'}`}>
       {/* Left column — variant info */}
@@ -215,6 +236,21 @@ function VariantRow({
             </div>
           )
         })()}
+
+        {/* Unit price & profit */}
+        <div className="mt-2">
+          <p className="text-xs font-medium text-gray-400 uppercase tracking-wide mb-1">Unit price</p>
+          {unitPrice != null
+            ? <p className="text-xs text-gray-700 font-semibold">{unitPrice.toFixed(2)}</p>
+            : <p className="text-xs text-gray-400 italic">No price set</p>
+          }
+          {profitPerUnit != null && (
+            <div className="mt-1.5">
+              <p className="text-xs font-medium text-gray-400 uppercase tracking-wide mb-1">Profit/unit</p>
+              <p className="text-xs font-semibold text-emerald-700">{profitPerUnit.toFixed(2)} <span style={{ color: '#a4a4a4' }}>= ({itemsQuantity} × {unitPrice?.toFixed(2)}) × 1% × {expectedMargin} </span></p>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Right column — quantity configuration */}
