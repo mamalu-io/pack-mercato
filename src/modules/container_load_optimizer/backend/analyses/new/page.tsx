@@ -12,6 +12,7 @@ import { EmptyState } from '@open-mercato/ui/backend/EmptyState'
 import { flash } from '@open-mercato/ui/backend/FlashMessages'
 import { ProductImageCell } from '@open-mercato/core/modules/catalog/components/products/ProductImageCell'
 import { ChevronDown, ChevronUp, Loader2 } from 'lucide-react'
+import { CLO_INBOUND_PAYLOAD_DIMENSIONS } from '../../../lib/payload-types'
 
 type Dimensions = {
   width: number | null
@@ -57,13 +58,6 @@ function getSupplierName(v: ProductVariant): string | null {
   return typeof val === 'string' ? val : null
 }
 
-const CLO_INBOUND_PAYLOAD_DIMENSIONS: Record<string, { width: number; height: number; depth: number }> = {
-  EURO_PALLET:     { width: 120, height: 100, depth: 140 },
-  HALF_PALLET:     { width: 80,  height: 60,  depth: 120 },
-  WOODEN_CRATE_SM: { width: 60,  height: 60,  depth: 60  },
-  WOODEN_CRATE_LG: { width: 100, height: 80,  depth: 100 },
-  INDUSTRIAL_DRUM: { width: 60,  height: 90,  depth: 60  },
-}
 
 const HARDCODED_CONTAINERS = [
   {
@@ -241,7 +235,7 @@ function ProductSection({
   state: AnalysisState
   onVariantChange: (variantId: string, quantity: number, variant: ProductVariant) => void
 }) {
-  const [isExpanded, setIsExpanded] = React.useState(true)
+  const [isExpanded, setIsExpanded] = React.useState(false)
 
   const { data, isLoading } = useQuery({
     queryKey: ['clo', 'variants', product.id],
@@ -261,6 +255,7 @@ function ProductSection({
     const itemsPerBox = Number(v.metadata?.['clo-items-quantity'] ?? 0)
     return sum + qty * itemsPerBox
   }, 0)
+  const totalBoxes = variants.reduce((sum, v) => sum + (state[v.id]?.quantity ?? 0), 0)
   const activeVariantCount = variants.filter((v) => (state[v.id]?.quantity ?? 0) > 0).length
 
   if (!isLoading && variants.length === 0) return null
@@ -280,13 +275,14 @@ function ProductSection({
           cropType="contain"
         />
         <span className="font-semibold text-sm">{product.title}</span>
+        <span className="text-xs text-gray-400">| {allVariants.length} {allVariants.length === 1 ? 'variant' : 'variants'}</span>
         {product.sku && <span className="text-xs text-gray-400">({product.sku})</span>}
         {!product.is_active && (
           <span className="text-xs bg-gray-100 text-gray-500 rounded px-1.5 py-0.5">Inactive</span>
         )}
         {totalOrdered > 0 && (
           <span className="ml-auto text-xs font-medium text-blue-600">
-            Ordered: {totalOrdered} units across {activeVariantCount} {activeVariantCount === 1 ? 'variant' : 'variants'}
+            Ordered: {totalOrdered} items in {totalBoxes} {totalBoxes === 1 ? 'unit' : 'units'} across {activeVariantCount} {activeVariantCount === 1 ? 'variant' : 'variants'}
           </span>
         )}
         {isExpanded ? (

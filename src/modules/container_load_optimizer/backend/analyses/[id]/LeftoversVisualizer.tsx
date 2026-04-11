@@ -1,5 +1,6 @@
 'use client'
 import * as React from 'react'
+import { getPackageTypeColor } from '../../../lib/payload-types'
 
 export type UnfittedPackage = {
   type: string
@@ -15,17 +16,6 @@ type Props = {
   packages: UnfittedPackage[]
 }
 
-const PALETTE = [
-  '#3a7fd5', '#e05252', '#4caf78', '#f5a623', '#9b59b6',
-  '#1abc9c', '#e67e22', '#e91e63', '#00bcd4', '#8bc34a',
-]
-
-function getTypeColor(type: string, typeIndex: Map<string, number>): string {
-  if (!typeIndex.has(type)) {
-    typeIndex.set(type, typeIndex.size)
-  }
-  return PALETTE[typeIndex.get(type)! % PALETTE.length]
-}
 
 function PackageBox({ pkg, color }: { pkg: UnfittedPackage; color: string }) {
   // Scale box face for visual representation (clamp between 48–96px)
@@ -118,7 +108,7 @@ export function LeftoversVisualizer({ packages }: Props) {
             <PackageBox
               key={i}
               pkg={pkg}
-              color={getTypeColor(pkg.type, typeIndex)}
+              color={getPackageTypeColor(pkg.type, typeIndex)}
             />
           ))}
         </div>
@@ -150,7 +140,7 @@ export function LeftoversVisualizer({ packages }: Props) {
                         width: 11,
                         height: 11,
                         borderRadius: 2,
-                        background: getTypeColor(pkg.type, typeIndex),
+                        background: getPackageTypeColor(pkg.type, typeIndex),
                         border: '1px solid rgba(0,0,0,0.12)',
                         flexShrink: 0,
                       }}

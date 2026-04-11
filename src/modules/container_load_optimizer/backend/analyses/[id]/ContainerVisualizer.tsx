@@ -5,6 +5,7 @@ import * as THREE from 'three'
 // @ts-ignore – type defs included in @types/three but path may vary
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { LeftoversVisualizer, type UnfittedPackage } from './LeftoversVisualizer'
+import { getPackageTypeColor } from '../../../lib/payload-types'
 
 type PlacedPackage = {
   type: string
@@ -34,17 +35,6 @@ type Props = {
   unfittedPackages?: UnfittedPackage[]
 }
 
-const PALETTE = [
-  '#3a7fd5', '#e05252', '#4caf78', '#f5a623', '#9b59b6',
-  '#1abc9c', '#e67e22', '#e91e63', '#00bcd4', '#8bc34a',
-]
-
-function getTypeColor(type: string, typeIndex: Map<string, number>): string {
-  if (!typeIndex.has(type)) {
-    typeIndex.set(type, typeIndex.size)
-  }
-  return PALETTE[typeIndex.get(type)! % PALETTE.length]
-}
 
 function buildScene(container: Container, typeIndex: Map<string, number>): THREE.Scene {
   const scene = new THREE.Scene()
@@ -69,7 +59,7 @@ function buildScene(container: Container, typeIndex: Map<string, number>): THREE
 
   // Packages
   for (const pkg of container.placedPackages) {
-    const color = new THREE.Color(getTypeColor(pkg.type, typeIndex))
+    const color = new THREE.Color(getPackageTypeColor(pkg.type, typeIndex))
     const geo = new THREE.BoxGeometry(pkg.width, pkg.height, pkg.depth)
 
     // Solid fill
@@ -105,7 +95,7 @@ export function ContainerVisualizer({ containers, unfittedPackages = [] }: Props
   const typeIndex = useRef<Map<string, number>>(new Map()).current
   // Build type index once across all containers for consistent colours
   for (const c of containers) {
-    for (const p of c.placedPackages) getTypeColor(p.type, typeIndex)
+    for (const p of c.placedPackages) getPackageTypeColor(p.type, typeIndex)
   }
 
   const isLeftovers = activeIdx === LEFTOVERS_IDX
@@ -312,7 +302,7 @@ export function ContainerVisualizer({ containers, unfittedPackages = [] }: Props
                       width: 13,
                       height: 13,
                       borderRadius: 3,
-                      background: getTypeColor(t, typeIndex),
+                      background: getPackageTypeColor(t, typeIndex),
                       border: '1px solid rgba(0,0,0,0.12)',
                       flexShrink: 0,
                     }}
@@ -406,7 +396,7 @@ function PackagesTable({ packages, typeIndex }: { packages: PlacedPackage[]; typ
                       width: 11,
                       height: 11,
                       borderRadius: 2,
-                      background: getTypeColor(r.type, typeIndex),
+                      background: getPackageTypeColor(r.type, typeIndex),
                       border: '1px solid rgba(0,0,0,0.12)',
                       flexShrink: 0,
                     }}
