@@ -65,7 +65,7 @@ function PackageBox({ pkg, color }: { pkg: UnfittedPackage; color: string }) {
           {pkg.weight} kg
         </p>
         <p className="text-xs text-gray-500">
-          Profit/unit: ${pkg.profitPerUnit.toLocaleString('en-US')}
+          Profit/unit: ${pkg.profitPerUnit.toLocaleString('pl-PL')}
         </p>
         <div
           className="mt-2 inline-flex items-center justify-center rounded-full text-white text-xs font-bold px-2.5 py-0.5"
@@ -106,7 +106,7 @@ export function LeftoversVisualizer({ packages }: Props) {
           <span>{packages.length} type{packages.length !== 1 ? 's' : ''}</span>
           <span>{totalUnits} units total</span>
           <span style={{ color: '#e05252', fontWeight: 600 }}>
-            −${totalLostProfit.toLocaleString('en-US')} lost profit
+            −${totalLostProfit.toLocaleString('pl-PL')} lost profit
           </span>
         </div>
       </div>
@@ -161,9 +161,9 @@ export function LeftoversVisualizer({ packages }: Props) {
                 <td className="py-2 pr-4 text-right">{pkg.quantity}</td>
                 <td className="py-2 pr-4 text-right">{pkg.width} × {pkg.height} × {pkg.depth}</td>
                 <td className="py-2 pr-4 text-right">{pkg.weight} kg</td>
-                <td className="py-2 pr-4 text-right">${pkg.profitPerUnit.toLocaleString('en-US')}</td>
+                <td className="py-2 pr-4 text-right">${pkg.profitPerUnit.toLocaleString('pl-PL')}</td>
                 <td className="py-2 text-right font-semibold" style={{ color: '#e05252' }}>
-                  −${(pkg.profitPerUnit * pkg.quantity).toLocaleString('en-US')}
+                  −${(pkg.profitPerUnit * pkg.quantity).toLocaleString('pl-PL')}
                 </td>
               </tr>
             ))}
@@ -176,7 +176,7 @@ export function LeftoversVisualizer({ packages }: Props) {
               <td className="pt-2 pr-4" />
               <td className="pt-2 pr-4" />
               <td className="pt-2 text-right font-semibold" style={{ color: '#e05252' }}>
-                −${totalLostProfit.toLocaleString('en-US')}
+                −${totalLostProfit.toLocaleString('pl-PL')}
               </td>
             </tr>
           </tfoot>

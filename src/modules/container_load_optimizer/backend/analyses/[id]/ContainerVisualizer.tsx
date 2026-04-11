@@ -281,10 +281,10 @@ export function ContainerVisualizer({ containers, unfittedPackages = [] }: Props
               <br />
               Packages: {container.placedPackages.length}
               {container.cost != null && (
-                <><br />Cost: ${container.cost.toLocaleString('en-US')}</>
+                <><br />Cost: ${container.cost.toLocaleString('pl-PL')}</>
               )}
               {container.totalProfitMargin != null && (
-                <><br />Net margin: ${container.totalProfitMargin.toLocaleString('en-US')}</>
+                <><br />Net margin: ${container.totalProfitMargin.toLocaleString('pl-PL')}</>
               )}
             </div>
 
@@ -416,9 +416,9 @@ function PackagesTable({ packages, typeIndex }: { packages: PlacedPackage[]; typ
               </td>
               <td className="py-2 pr-4 text-right">{r.count}</td>
               <td className="py-2 pr-4 text-right">{r.width} × {r.height} × {r.depth}</td>
-              <td className="py-2 pr-4 text-right">${r.profitPerUnit.toLocaleString('en-US')}</td>
+              <td className="py-2 pr-4 text-right">${r.profitPerUnit.toLocaleString('pl-PL')}</td>
               <td className="py-2 text-right font-semibold" style={{ color: '#1d4ed8' }}>
-                ${r.totalProfit.toLocaleString('en-US')}
+                ${r.totalProfit.toLocaleString('pl-PL')}
               </td>
             </tr>
           ))}
@@ -430,7 +430,7 @@ function PackagesTable({ packages, typeIndex }: { packages: PlacedPackage[]; typ
             <td className="pt-2 pr-4" />
             <td className="pt-2 pr-4" />
             <td className="pt-2 text-right font-semibold" style={{ color: '#1d4ed8' }}>
-              ${totalProfit.toLocaleString('en-US')}
+              ${totalProfit.toLocaleString('pl-PL')}
             </td>
           </tr>
         </tfoot>

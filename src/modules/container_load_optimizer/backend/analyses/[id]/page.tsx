@@ -104,7 +104,7 @@ function StatCard({ label, value, sub }: { label: string; value: string | number
 
 function NetMarginChart({ containers, typeById }: { containers: ContainerPlan[]; typeById: Record<string, string> }) {
   const data = containers.map((c, i) => ({
-    label: `#${i + 1} ${typeById[c.containerId] ?? c.containerId}`,
+    label: `#${i + 1} ${typeById[c.containerId] ?? c.containerId} (${c.containerId.slice(0, 3)})`,
     margin: c.totalProfitMargin ?? 0,
   }))
 
@@ -133,13 +133,13 @@ function NetMarginChart({ containers, typeById }: { containers: ContainerPlan[];
           />
           <YAxis
             tick={{ fontSize: 11, fontFamily: 'monospace', fill: '#64748b' }}
-            tickFormatter={(v) => `$${(v as number).toLocaleString('en-US')}`}
+            tickFormatter={(v) => `$${(v as number).toLocaleString('pl-PL')}`}
             tickLine={false}
             axisLine={false}
             domain={yDomain}
           />
           <Tooltip
-            formatter={(value: number) => [`$${value.toLocaleString('en-US')}`, 'Net margin']}
+            formatter={(value: number) => [`$${value.toLocaleString('pl-PL')}`, 'Net margin']}
             contentStyle={{
               fontSize: 12,
               fontFamily: 'monospace',
@@ -224,11 +224,11 @@ function FilledContainersTable({ containers, typeById }: { containers: Container
                   </div>
                 </td>
                 <td className="px-5 py-3 font-mono text-xs text-gray-700">
-                  ${(c.cost ?? 0).toLocaleString('en-US')}
+                  ${(c.cost ?? 0).toLocaleString('pl-PL')}
                 </td>
                 <td className="px-5 py-3 font-mono text-xs">
                   <span className={margin >= 0 ? 'text-green-700' : 'text-red-600'}>
-                    ${margin.toLocaleString('en-US')}
+                    ${margin.toLocaleString('pl-PL')}
                   </span>
                 </td>
               </tr>
@@ -264,11 +264,11 @@ function SummaryTab({ analysis }: { analysis: AnalysisDetail }) {
         />
         <StatCard
           label="Total net margin"
-          value={`$${totalNetMargin.toLocaleString('en-US')}`}
+          value={`$${totalNetMargin.toLocaleString('pl-PL')}`}
         />
         <StatCard
           label="Total container cost"
-          value={`$${totalCost.toLocaleString('en-US')}`}
+          value={`$${totalCost.toLocaleString('pl-PL')}`}
         />
       </div>
 
