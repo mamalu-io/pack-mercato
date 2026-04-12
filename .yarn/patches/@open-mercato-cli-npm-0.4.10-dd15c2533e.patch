@@ -1,0 +1,111 @@
+diff --git a/dist/lib/db/commands.js b/dist/lib/db/commands.js
+index c2b71a75cb53f92356e4475dc538b9193becdf22..9de2655fc1e9e4e1a68896cdbfae92c73758b793 100644
+--- a/dist/lib/db/commands.js
++++ b/dist/lib/db/commands.js
+@@ -128,11 +128,26 @@ async function dbGenerate(resolver, options = {}) {
+   const modules = resolver.loadEnabledModules();
+   const ordered = sortModules(modules);
+   const results = [];
++  // Phase 1: import entity classes for every module once. MetadataStorage
++  // accumulates as decorators fire (or has already been populated by the
++  // CLI bootstrap for preloaded modules). Do NOT call MetadataStorage.clear()
++  // between modules: in ESM, re-importing a cached module does not re-run
++  // decorators, so clearing would permanently drop metadata registered by
++  // bootstrap before dbGenerate even started.
++  const moduleClasses = new Map();
++  for (const entry of ordered) {
++    moduleClasses.set(entry.id, await loadModuleEntities(entry, resolver));
++  }
++  // Phase 2: init MikroORM per module with an explicit, scoped entities list.
++  // Discovery only traverses the provided classes, so the shared
++  // MetadataStorage does not leak across modules (this relies on the project
++  // convention of no cross-module ORM relations).
++  const sslConfig = getSslConfig();
++  const usedFileNames = /* @__PURE__ */ new Set();
+   for (const entry of ordered) {
+-    MetadataStorage.clear();
+     const modId = entry.id;
+     const sanitizedModId = sanitizeModuleId(modId);
+-    const entities = await loadModuleEntities(entry, resolver);
++    const entities = moduleClasses.get(modId) ?? [];
+     if (!entities.length) {
+       if (entry.from === "@app") {
+         results.push(formatResult(modId, "no entities discovered", ""));
+@@ -143,7 +158,6 @@ async function dbGenerate(resolver, options = {}) {
+     fs.mkdirSync(migrationsPath, { recursive: true });
+     const tableName = `mikro_orm_migrations_${sanitizedModId}`;
+     validateTableName(tableName);
+-    const sslConfig = getSslConfig();
+     const orm = await MikroORM.init({
+       driver: PostgreSqlDriver,
+       clientUrl: getClientUrl(),
+@@ -172,34 +186,43 @@ async function dbGenerate(resolver, options = {}) {
+         }
+       } : void 0
+     });
+-    const migrator = orm.getMigrator();
+-    const diff = await migrator.createMigration();
+-    if (diff && diff.fileName) {
+-      try {
+-        const orig = diff.fileName;
+-        const base = path.basename(orig);
+-        const dir = path.dirname(orig);
+-        const ext = path.extname(base);
+-        const stem = base.replace(ext, "");
+-        const suffix = `_${modId}`;
+-        const newBase = stem.endsWith(suffix) ? base : `${stem}${suffix}${ext}`;
+-        const newPath = path.join(dir, newBase);
+-        let content = fs.readFileSync(orig, "utf8");
+-        content = makeConstraintDropsIdempotent(content);
+-        content = content.replace(
+-          /export class (Migration\d+)/,
+-          `export class $1_${modId.replace(/[^a-zA-Z0-9]/g, "_")}`
+-        );
+-        fs.writeFileSync(newPath, content, "utf8");
+-        if (newPath !== orig) fs.unlinkSync(orig);
+-        results.push(formatResult(modId, `generated ${newBase}`, ""));
+-      } catch {
+-        results.push(formatResult(modId, `generated ${path.basename(diff.fileName)} (rename failed)`, ""));
++    try {
++      const diff = await orm.getMigrator().createMigration();
++      if (diff && diff.fileName) {
++        try {
++          const orig = diff.fileName;
++          const base = path.basename(orig);
++          const dir = path.dirname(orig);
++          const ext = path.extname(base);
++          const stem = base.replace(ext, "");
++          const suffix = `_${modId}`;
++          // Ensure unique target file name — the previous logic collided when
++          // multiple modules generated migrations within the same second.
++          let candidate = stem.endsWith(suffix) ? base : `${stem}${suffix}${ext}`;
++          let dedupe = 1;
++          while (usedFileNames.has(path.join(dir, candidate))) {
++            candidate = `${stem}${suffix}_${dedupe++}${ext}`;
++          }
++          const newPath = path.join(dir, candidate);
++          let content = fs.readFileSync(orig, "utf8");
++          content = makeConstraintDropsIdempotent(content);
++          content = content.replace(
++            /export class (Migration\d+)/,
++            `export class $1_${modId.replace(/[^a-zA-Z0-9]/g, "_")}`
++          );
++          fs.writeFileSync(newPath, content, "utf8");
++          if (newPath !== orig) fs.unlinkSync(orig);
++          usedFileNames.add(newPath);
++          results.push(formatResult(modId, `generated ${path.basename(newPath)}`, ""));
++        } catch (e) {
++          results.push(formatResult(modId, `generated ${path.basename(diff.fileName)} (rename failed: ${e?.message})`, ""));
++        }
++      } else {
++        results.push(formatResult(modId, "no changes", ""));
+       }
+-    } else {
+-      results.push(formatResult(modId, "no changes", ""));
++    } finally {
++      await orm.close(true);
+     }
+-    await orm.close(true);
+   }
+   console.log(results.join("\n"));
+ }
